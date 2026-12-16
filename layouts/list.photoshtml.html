@@ -7,12 +7,12 @@
 <div class="page-content">
             <div class="wrapper">
                 <div class="photos" style="--dnui-columns: 3; --dnui-gap: 16px; --dnui-ratio: 1" data-dnui-gallery="masonry" data-dnui-autoplay="" data-dnui-controls="">
-                    {{ $dnuiPages6 := where $.Site.RegularPages "Type" "post" }}
-                    {{ $dnuiPages6 = where $dnuiPages6 "Params.photos" "!=" nil }}
-                    {{ range $dnuiI6, $dnuiP6 := $dnuiPages6 }}
-                    {{ range $dnuiJ7, $dnuiV7 := $dnuiP6.Params.photos }}
+                    {{ $dnuiPages5 := where $.Site.RegularPages "Type" "post" }}
+                    {{ $dnuiPages5 = where $dnuiPages5 "Params.photos" "!=" nil }}
+                    {{ range $dnuiI5, $dnuiP5 := $dnuiPages5 }}
+                    {{ range $dnuiJ6, $dnuiV6 := $dnuiP5.Params.photos }}
                     <figure>
-                        <a href="{{ $dnuiP6.RelPermalink }}"><img src="{{ $dnuiV7 }}" alt="" loading="lazy" /></a>
+                        <a href="{{ $dnuiP5.RelPermalink }}"><img src="{{ $dnuiV6 }}" alt="" loading="lazy" /></a>
                     </figure>
                     {{ end }}
                     {{ end }}
