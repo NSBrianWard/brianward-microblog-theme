@@ -1,4 +1,115 @@
 (function () {
+  var root = document.documentElement, memo = {};
+  function first() { return document.querySelector('[data-dnui-main][data-dnui-tint]'); }
+  if (!first() || window.__dnuiTint) return;
+  window.__dnuiTint = true;
+  function load(src) {
+    return new Promise(function (done) {
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () { done(img); };
+      img.onerror = function () { done(null); };
+      setTimeout(function () { done(null); }, 2500);
+      img.src = src;
+    });
+  }
+  // The colour that stands out: pixels grouped by hue, each counting for
+  // how colourful it is (greys and near-black or near-white count little).
+  function colour(img) {
+    try {
+      var c = document.createElement('canvas'), n = 32;
+      c.width = c.height = n;
+      var g = c.getContext('2d');
+      g.drawImage(img, 0, 0, n, n);
+      var d = g.getImageData(0, 0, n, n).data, bins = [];
+      for (var i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 128) continue;
+        var r = d[i] / 255, gr = d[i + 1] / 255, b = d[i + 2] / 255;
+        var max = Math.max(r, gr, b), min = Math.min(r, gr, b), ch = max - min, l = (max + min) / 2;
+        if (ch < 0.08) continue;
+        var h = max === r ? ((gr - b) / ch + 6) % 6 : max === gr ? (b - r) / ch + 2 : (r - gr) / ch + 4;
+        // Area counts most: a big soft background over a small loud logo.
+        var w = Math.min(1, ch * 2.5) * (1 - Math.abs(l - 0.5) * 1.4), k = Math.floor(h * 4) % 24;
+        var bin = bins[k] || (bins[k] = { w: 0, r: 0, g: 0, b: 0 });
+        bin.w += w; bin.r += d[i] * w; bin.g += d[i + 1] * w; bin.b += d[i + 2] * w;
+      }
+      var best = null, total = 0;
+      bins.forEach(function (bin, k) {
+        if (!bin) return;
+        // Neighbouring hues count with it.
+        var near = bin.w + 0.5 * ((bins[(k + 23) % 24] || { w: 0 }).w + (bins[(k + 1) % 24] || { w: 0 }).w);
+        total += bin.w;
+        if (!best || near > best.near) best = { near: near, bin: bin };
+      });
+      if (!best || total < n * n * 0.03) return null;
+      var bn = best.bin;
+      return [Math.round(bn.r / bn.w), Math.round(bn.g / bn.w), Math.round(bn.b / bn.w)];
+    } catch (_) { return null; }
+  }
+  function pictures(main) {
+    var list = [];
+    Array.prototype.forEach.call(main.querySelectorAll('img[src]'), function (img) {
+      if (list.length >= 4 || img.closest('[data-dnui-shared]')) return;
+      var box = img.getBoundingClientRect();
+      if ((box.width || img.naturalWidth || 200) >= 120 && (box.height || img.naturalHeight || 200) >= 90) list.push(img.currentSrc || img.src);
+    });
+    return list;
+  }
+  function choose(main) {
+    var own = main.getAttribute('data-dnui-tint');
+    var marked = main.querySelector('[data-dnui-tint]:not([data-dnui-tint=auto])');
+    if (marked) return Promise.resolve({ tint: marked.getAttribute('data-dnui-tint') });
+    if (own && own !== 'auto') return Promise.resolve({ tint: own });
+    var srcs = pictures(main);
+    return srcs.reduce(function (chain, src) {
+      return chain.then(function (found) { return found || load(src).then(function (img) { return img && colour(img); }); });
+    }, Promise.resolve(null)).then(function (rgb) {
+      return { tint: rgb ? 'rgb(' + rgb.join(' ') + ')' : null, picture: srcs[0] || null };
+    });
+  }
+  // Two layers, so one picture fades into the next.
+  var ambient = null, layer = 0;
+  function glow(src) {
+    if (!ambient) {
+      if (!src) return;
+      ambient = document.createElement('div');
+      ambient.className = 'dnui-ambient';
+      ambient.setAttribute('aria-hidden', 'true');
+      ambient.innerHTML = '<i></i><i></i>';
+      document.body.insertBefore(ambient, document.body.firstChild);
+    }
+    var layers = ambient.children, now = layers[layer];
+    if (src && now.getAttribute('data-src') === src && now.classList.contains('dnui-on')) return;
+    now.classList.remove('dnui-on');
+    if (!src) return;
+    layer = 1 - layer;
+    var next = layers[layer];
+    next.setAttribute('data-src', src);
+    next.style.backgroundImage = 'url("' + src.replace(/"/g, '%22') + '")';
+    next.classList.add('dnui-on');
+  }
+  function apply(found) {
+    var value = found && found.tint;
+    if (value) { root.style.setProperty('--dnui-tint', value); root.setAttribute('data-dnui-tinted', ''); }
+    else { root.style.removeProperty('--dnui-tint'); root.removeAttribute('data-dnui-tinted'); }
+    glow(found && found.picture);
+  }
+  function tint() {
+    var main = first();
+    if (!main) return apply(null);
+    var key = location.pathname + location.search;
+    if (key in memo) return apply(memo[key]);
+    // The glow needn't wait for the colour.
+    var own = main.getAttribute('data-dnui-tint');
+    if ((!own || own === 'auto') && !main.querySelector('[data-dnui-tint]:not([data-dnui-tint=auto])')) glow(pictures(main)[0] || null);
+    choose(main).then(function (found) {
+      memo[key] = found;
+      if (location.pathname + location.search === key) apply(found);
+    });
+  }
+  document.addEventListener('dnui:viewshow', function (e) { if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-dnui-main')) tint(); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tint); else tint();
+})();(function () {
   var main = document.querySelector('[data-dnui-main]');
   if (!main || !window.history || !history.pushState || !window.fetch || !window.DOMParser || !window.Promise
       || location.protocol === 'file:' || window.__dnuiNavigation) return;

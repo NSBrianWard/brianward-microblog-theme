@@ -1,17 +1,18 @@
 {{ define "title" }}Brian Ward - Photos{{ end }}
 {{ define "head" }}
 <link rel="stylesheet" href="https://use.typekit.net/ddm5ywz.css" />
-<link rel="stylesheet" href="/dnui/site.css" /><style>.dn-6f8478e2:hover{transform: scale(1.05) !important}</style>
+<script>(function(d){d.classList.add('dnui-reveals');setTimeout(function(){if(!window.__dnuiReveals)d.classList.remove('dnui-reveals')},4000)})(document.documentElement)</script>
+<link rel="stylesheet" href="/dnui/site.css" />
 {{ end }}
 {{ define "main" }}
 <div class="page-content">
             <div class="wrapper">
-                <div class="photos" style="--dnui-columns: 3; --dnui-gap: 16px; --dnui-ratio: 1" data-dnui-gallery="masonry" data-dnui-autoplay="" data-dnui-controls="">
+                <div class="photos" style="--dnui-columns: 3; --dnui-gap: 10px; --dnui-ratio: 1" data-dnui-gallery="grid" data-dnui-autoplay="" data-dnui-controls="">
                     {{ $dnuiPages5 := where $.Site.RegularPages "Type" "post" }}
                     {{ $dnuiPages5 = where $dnuiPages5 "Params.photos" "!=" nil }}
                     {{ range $dnuiI5, $dnuiP5 := $dnuiPages5 }}
                     {{ range $dnuiJ6, $dnuiV6 := $dnuiP5.Params.photos }}
-                    <figure class="dn-6f8478e2" style="transition: transform 0.2s ease, box-shadow 0.2s ease" data-dnui-reveal="zoom">
+                    <figure data-dnui-reveal="zoom">
                         <a href="{{ $dnuiP5.RelPermalink }}"><img src="{{ $dnuiV6 }}" alt="" loading="lazy" /></a>
                     </figure>
                     {{ end }}

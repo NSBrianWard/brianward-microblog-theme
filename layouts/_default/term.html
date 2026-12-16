@@ -1,7 +1,8 @@
 {{ define "title" }}Brian Ward - {{ $.Title }}{{ end }}
 {{ define "head" }}
 <link rel="stylesheet" href="https://use.typekit.net/ddm5ywz.css" />
-<link rel="stylesheet" href="/dnui/site.css" /><style>.dn-01829f8a:hover{transform: translateY(-4px) !important; box-shadow: 0 12px 24px rgba(0, 0, 0, 0.18) !important}</style>
+<script>(function(d){d.classList.add('dnui-reveals');setTimeout(function(){if(!window.__dnuiReveals)d.classList.remove('dnui-reveals')},4000)})(document.documentElement)</script>
+<link rel="stylesheet" href="/dnui/site.css" />
 {{ end }}
 {{ define "main" }}
 <div class="page-content">
@@ -11,7 +12,7 @@
                     <ul class="post-list" data-dnui-view="{&quot;pageSize&quot;:25}">
                         {{ $dnuiPages2 := where $.Pages "Type" "post" }}
                         {{ range $dnuiI2, $dnuiP2 := $dnuiPages2 }}
-                        <li class="h-entry dn-01829f8a" style="transition: transform 0.2s ease, box-shadow 0.2s ease" data-dnui-reveal="up" data-dnui-row=""><a class="u-url" href="{{ $dnuiP2.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP2.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP2.Date.Format "Jan 2, 2006") }}</time></span></a>
+                        <li class="h-entry" data-dnui-reveal="up" data-dnui-row=""><a class="u-url" href="{{ $dnuiP2.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP2.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP2.Date.Format "Jan 2, 2006") }}</time></span></a>
                             <div class="e-content">
                               {{ if $dnuiP2.Title }}
                               <h1 class="p-name">{{ $dnuiP2.Title }}</h1>

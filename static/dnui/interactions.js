@@ -48,18 +48,48 @@
     else if (action === 'animate') play(target, el.getAttribute('data-dnui-effect') || 'pulse');
   });
   var attention = { pulse: 1, shake: 1, wobble: 1 };
+  window.__dnuiReveals = true;
+  // Entrances a page loaded in place brings wait from the moment they're in.
+  document.documentElement.classList.add('dnui-reveals');
+  // Entrances that come into view together follow one another, each
+  // once its pictures have loaded (or soon, if they're slow).
+  var queue = 0;
+  function loaded(el) {
+    var images = el.tagName === 'IMG' ? [el] : Array.prototype.slice.call(el.querySelectorAll('img'));
+    images = images.filter(function (i) { return !i.complete; }).slice(0, 4);
+    if (!images.length) return Promise.resolve();
+    return Promise.race([
+      Promise.all(images.map(function (i) { return new Promise(function (done) { i.addEventListener('load', done); i.addEventListener('error', done); }); })),
+      new Promise(function (done) { setTimeout(done, 900); })
+    ]);
+  }
+  function enter(el) {
+    var now = Date.now(), delay = Math.max(0, Math.min(queue - now, 600));
+    queue = Math.max(queue, now) + 70;
+    el.classList.add('dnui-entering');
+    el.style.transitionDelay = delay ? delay + 'ms' : '';
+    void el.offsetWidth; // the entrance's transition applies before it starts
+    el.classList.remove('dnui-waiting');
+    el.classList.add('dnui-in');
+    setTimeout(function () { el.classList.remove('dnui-entering'); el.style.transitionDelay = ''; }, delay + 900);
+  }
   var seen = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
     entries.forEach(function (entry) {
       if (!entry.isIntersecting) return;
-      var effect = entry.target.getAttribute('data-dnui-reveal');
-      if (attention[effect]) play(entry.target, effect); else entry.target.classList.remove('dnui-waiting');
-      seen.unobserve(entry.target);
+      var el = entry.target, effect = el.getAttribute('data-dnui-reveal');
+      seen.unobserve(el);
+      if (attention[effect]) { play(el, effect); return; }
+      loaded(el).then(function () { enter(el); });
     });
-  }, { threshold: 0.15 }) : null;
+  }, { threshold: 0, rootMargin: '0px 0px -6% 0px' }) : null;
   // Each element once (a page group's router brings in more views).
   function watch(root) {
-    if (!seen) return;
-    Array.prototype.forEach.call(root.querySelectorAll('[data-dnui-reveal]'), function (el) {
+    var all = root.querySelectorAll('[data-dnui-reveal]');
+    if (!seen) {
+      Array.prototype.forEach.call(all, function (el) { el.classList.add('dnui-in'); });
+      return;
+    }
+    Array.prototype.forEach.call(all, function (el) {
       if (el.__dnuiReady) return;
       el.__dnuiReady = true;
       if (!attention[el.getAttribute('data-dnui-reveal')]) el.classList.add('dnui-waiting');
