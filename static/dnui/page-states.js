@@ -15,6 +15,13 @@
     if (y > last + 4 && y > 80) root.classList.add('dnui-scrolling-down');
     else if (y < last - 4 || y <= 80) root.classList.remove('dnui-scrolling-down');
     last = y;
+    // Past the opening: the page's first part (a landing, a hero) is at
+    // least half scrolled away, its bottom above the middle of the window.
+    var main = document.querySelector('[data-dnui-main]') || document.body, opening = null;
+    for (var el = main.firstElementChild; el && !opening; el = el.nextElementSibling) {
+      if (!el.closest('[data-dnui-shared]') && !/^(SCRIPT|STYLE|TEMPLATE)$/.test(el.tagName) && el.getClientRects().length) opening = el;
+    }
+    root.classList.toggle('dnui-past-opening', !opening || opening.getBoundingClientRect().bottom <= window.innerHeight / 2);
     // The section in view: the last one whose top has passed a third of
     // the way down the window (or the last, at the bottom of the page).
     var links = document.querySelectorAll('nav a[href*="#"], [data-dnui-shared] a[href*="#"]');
@@ -45,5 +52,6 @@
   window.addEventListener('scroll', later, { passive: true });
   window.addEventListener('resize', later);
   document.addEventListener('dnui:viewshow', function () { last = window.scrollY || 0; later(); });
+  window.addEventListener('load', later);
   update();
 })();

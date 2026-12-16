@@ -1,4 +1,26 @@
 (function () {
+  if (!document.querySelector('[data-dnui-main]') || window.__dnuiPictures) return;
+  window.__dnuiPictures = true;
+  document.documentElement.classList.add('dnui-pictures');
+  function drawn(img) {
+    if (img.classList.contains('dnui-drawn')) return;
+    var show = function () { img.classList.add('dnui-drawn'); };
+    if (img.complete) {
+      if (!img.naturalWidth || !img.decode) return show();
+      return img.decode().then(show, show);
+    }
+    img.addEventListener('load', function () { (img.decode ? img.decode() : Promise.resolve()).then(show, show); }, { once: true });
+    img.addEventListener('error', show, { once: true });
+  }
+  function scan(el) {
+    var list = el.tagName === 'IMG' ? [el] : el.querySelectorAll('img');
+    Array.prototype.forEach.call(list, function (img) { if (img.closest('[data-dnui-main]')) drawn(img); });
+  }
+  scan(document);
+  if (window.MutationObserver) new MutationObserver(function (changes) {
+    changes.forEach(function (c) { Array.prototype.forEach.call(c.addedNodes, function (n) { if (n.nodeType === 1) scan(n); }); });
+  }).observe(document.body, { childList: true, subtree: true });
+})();(function () {
   var root = document.documentElement, memo = {};
   function first() { return document.querySelector('[data-dnui-main][data-dnui-tint]'); }
   if (!first() || window.__dnuiTint) return;
@@ -67,8 +89,19 @@
       return { tint: rgb ? 'rgb(' + rgb.join(' ') + ')' : null, picture: srcs[0] || null };
     });
   }
-  // Two layers, so one picture fades into the next.
-  var ambient = null, layer = 0;
+  // Two layers, so one picture fades into the next, once it has fully
+  // loaded: until then the last page's glow and colour stay.
+  var ambient = null, layer = 0, asked = 0;
+  function ready(src) {
+    if (!src) return Promise.resolve();
+    return new Promise(function (done) {
+      var img = new Image();
+      img.onload = function () { (img.decode ? img.decode() : Promise.resolve()).then(done, done); };
+      img.onerror = done;
+      setTimeout(done, 8000);
+      img.src = src;
+    });
+  }
   function glow(src) {
     if (!ambient) {
       if (!src) return;
@@ -89,19 +122,19 @@
     next.classList.add('dnui-on');
   }
   function apply(found) {
-    var value = found && found.tint;
-    if (value) { root.style.setProperty('--dnui-tint', value); root.setAttribute('data-dnui-tinted', ''); }
-    else { root.style.removeProperty('--dnui-tint'); root.removeAttribute('data-dnui-tinted'); }
-    glow(found && found.picture);
+    var mine = ++asked, value = found && found.tint, picture = found && found.picture;
+    ready(picture).then(function () {
+      if (mine !== asked) return;
+      if (value) { root.style.setProperty('--dnui-tint', value); root.setAttribute('data-dnui-tinted', ''); }
+      else { root.style.removeProperty('--dnui-tint'); root.removeAttribute('data-dnui-tinted'); }
+      glow(picture);
+    });
   }
   function tint() {
     var main = first();
     if (!main) return apply(null);
     var key = location.pathname + location.search;
     if (key in memo) return apply(memo[key]);
-    // The glow needn't wait for the colour.
-    var own = main.getAttribute('data-dnui-tint');
-    if ((!own || own === 'auto') && !main.querySelector('[data-dnui-tint]:not([data-dnui-tint=auto])')) glow(pictures(main)[0] || null);
     choose(main).then(function (found) {
       memo[key] = found;
       if (location.pathname + location.search === key) apply(found);
