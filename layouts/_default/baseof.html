@@ -21,6 +21,7 @@
 </div>
 {{ block "dnui-footer" . }}{{ if not (in .Params.dnui_hide "footer") }}{{ partial "dnui/footer.html" . }}{{ end }}{{ end }}
 {{ if templates.Exists "partials/custom_footer.html" }}{{ partial "custom_footer.html" . }}{{ end }}
+<script src="/dnui/page-states.js"></script>
 <script src="/dnui/navigate.js"></script>
 </body>
 </html>

@@ -1,4 +1,6 @@
 (function () {
+  if (window.__dnuiPageStates) return;
+  window.__dnuiPageStates = true;
   var root = document.documentElement, last = window.scrollY || 0, waiting = false;
   function each(list, fn) { Array.prototype.forEach.call(list, fn); }
   function bare(u) { return u.split('#')[0]; }
