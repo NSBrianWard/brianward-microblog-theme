@@ -52,15 +52,19 @@
   // Entrances a page loaded in place brings wait from the moment they're in.
   document.documentElement.classList.add('dnui-reveals');
   // Entrances that come into view together follow one another, each
-  // once its pictures have loaded (or soon, if they're slow).
+  // once its pictures have loaded and decoded, so a picture never comes in
+  // half drawn (one that fails, or takes too long, doesn't hold it back).
   var queue = 0;
   function loaded(el) {
     var images = el.tagName === 'IMG' ? [el] : Array.prototype.slice.call(el.querySelectorAll('img'));
-    images = images.filter(function (i) { return !i.complete; }).slice(0, 4);
+    images = images.slice(0, 8);
     if (!images.length) return Promise.resolve();
     return Promise.race([
-      Promise.all(images.map(function (i) { return new Promise(function (done) { i.addEventListener('load', done); i.addEventListener('error', done); }); })),
-      new Promise(function (done) { setTimeout(done, 900); })
+      Promise.all(images.map(function (i) {
+        var ready = i.complete ? Promise.resolve() : new Promise(function (done) { i.addEventListener('load', done); i.addEventListener('error', done); });
+        return ready.then(function () { return i.decode && i.naturalWidth ? i.decode().catch(function () {}) : null; });
+      })),
+      new Promise(function (done) { setTimeout(done, 8000); })
     ]);
   }
   function enter(el) {
