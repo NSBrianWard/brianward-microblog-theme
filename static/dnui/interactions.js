@@ -56,6 +56,9 @@
   // half drawn (one that fails, or takes too long, doesn't hold it back).
   var queue = 0;
   function loaded(el) {
+    // Where pictures hold their place and settle in by themselves (pages
+    // that load in place), the element needn't wait for them.
+    if (document.documentElement.classList.contains('dnui-pictures')) return Promise.resolve();
     var images = el.tagName === 'IMG' ? [el] : Array.prototype.slice.call(el.querySelectorAll('img'));
     images = images.slice(0, 8);
     if (!images.length) return Promise.resolve();

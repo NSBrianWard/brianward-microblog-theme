@@ -2,15 +2,17 @@
   if (!document.querySelector('[data-dnui-main]') || window.__dnuiPictures) return;
   window.__dnuiPictures = true;
   document.documentElement.classList.add('dnui-pictures');
+  // A picture already there shows at once; one that loads settles in.
   function drawn(img) {
-    if (img.classList.contains('dnui-drawn')) return;
-    var show = function () { img.classList.add('dnui-drawn'); };
-    if (img.complete) {
-      if (!img.naturalWidth || !img.decode) return show();
-      return img.decode().then(show, show);
-    }
+    if (img.classList.contains('dnui-drawn') || img.dnuiWaiting) return;
+    if (img.complete) return img.classList.add('dnui-drawn');
+    img.dnuiWaiting = true;
+    var show = function () {
+      img.classList.add('dnui-drawn', 'dnui-settling');
+      setTimeout(function () { img.classList.remove('dnui-settling'); }, 800);
+    };
     img.addEventListener('load', function () { (img.decode ? img.decode() : Promise.resolve()).then(show, show); }, { once: true });
-    img.addEventListener('error', show, { once: true });
+    img.addEventListener('error', function () { img.classList.add('dnui-drawn'); }, { once: true });
   }
   function scan(el) {
     var list = el.tagName === 'IMG' ? [el] : el.querySelectorAll('img');

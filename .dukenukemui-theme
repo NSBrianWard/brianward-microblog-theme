@@ -82,6 +82,7 @@ layouts/partials/dnui/pages/social/description.html
 layouts/partials/dnui/pages/social/head.html
 layouts/partials/dnui/pages/social/main.html
 layouts/partials/dnui/pages/social/title.html
+layouts/partials/dnui/shared-style.html
 layouts/post/single.html
 plugin.json
 static/dnui/data-views.js

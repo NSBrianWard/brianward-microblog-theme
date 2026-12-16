@@ -11,6 +11,7 @@
 <meta property="og:url" content="{{ .Permalink }}">
 <meta property="og:site_name" content="{{ .Site.Title }}">
 {{ block "head" . }}{{ partial "dnui/head.html" . }}{{ end }}
+{{ partial "dnui/shared-style.html" . }}
 {{ with .Params.dnui_style }}<style>{{ . | safeCSS }}</style>{{ end }}
 {{ if templates.Exists "partials/microblog_head.html" }}{{ partial "microblog_head.html" . }}{{ end }}
 </head>
