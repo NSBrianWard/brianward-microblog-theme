@@ -16,8 +16,11 @@
 </head>
 <body>
 {{ block "dnui-header" . }}{{ if not (in .Params.dnui_hide "header") }}{{ partial "dnui/header.html" . }}{{ end }}{{ end }}
+<div data-dnui-main="slide-up">
 {{ block "main" . }}{{ end }}
+</div>
 {{ block "dnui-footer" . }}{{ if not (in .Params.dnui_hide "footer") }}{{ partial "dnui/footer.html" . }}{{ end }}{{ end }}
 {{ if templates.Exists "partials/custom_footer.html" }}{{ partial "custom_footer.html" . }}{{ end }}
+<script src="/dnui/navigate.js"></script>
 </body>
 </html>

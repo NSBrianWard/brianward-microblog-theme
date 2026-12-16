@@ -1,0 +1,49 @@
+(function () {
+  var root = document.documentElement, last = window.scrollY || 0, waiting = false;
+  function each(list, fn) { Array.prototype.forEach.call(list, fn); }
+  function bare(u) { return u.split('#')[0]; }
+  // A link to a section of this page, and the section.
+  function sectionOf(a) {
+    if (!a.hash || bare(a.href) !== bare(location.href)) return null;
+    var t = document.getElementById(decodeURIComponent(a.hash.slice(1)));
+    return t && t.getClientRects().length ? t : null;
+  }
+  function update() {
+    waiting = false;
+    var y = window.scrollY || 0;
+    root.classList.toggle('dnui-scrolled', y > 8);
+    if (y > last + 4 && y > 80) root.classList.add('dnui-scrolling-down');
+    else if (y < last - 4 || y <= 80) root.classList.remove('dnui-scrolling-down');
+    last = y;
+    // The section in view: the last one whose top has passed a third of
+    // the way down the window (or the last, at the bottom of the page).
+    var links = document.querySelectorAll('nav a[href*="#"], [data-dnui-shared] a[href*="#"]');
+    var line = window.innerHeight / 3, best = null, bestTop = -Infinity, lastSection = null;
+    var atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 2;
+    each(links, function (a) {
+      var s = sectionOf(a);
+      if (!s) return;
+      var top = s.getBoundingClientRect().top;
+      if (top <= line && top > bestTop) { best = s; bestTop = top; }
+      if (!lastSection || top > lastSection.getBoundingClientRect().top) lastSection = s;
+    });
+    if (atEnd && lastSection && y > 0) best = lastSection;
+    each(links, function (a) {
+      var on = !!best && sectionOf(a) === best;
+      a.classList.toggle('dnui-in-view', on);
+      if (on) a.setAttribute('aria-current', 'location');
+      else if (a.getAttribute('aria-current') === 'location') a.removeAttribute('aria-current');
+    });
+  }
+  // Once a frame; a page that isn't drawing has no frames, so a timer too.
+  function later() {
+    if (waiting) return;
+    waiting = true;
+    requestAnimationFrame(function () { if (waiting) update(); });
+    setTimeout(function () { if (waiting) update(); }, 100);
+  }
+  window.addEventListener('scroll', later, { passive: true });
+  window.addEventListener('resize', later);
+  document.addEventListener('dnui:viewshow', function () { last = window.scrollY || 0; later(); });
+  update();
+})();

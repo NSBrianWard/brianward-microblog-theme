@@ -2,13 +2,13 @@
 {{ define "description" }}<meta name="description" content="I&#39;m a Seattle-based nerd working in the video game industry.">{{ end }}
 {{ define "head" }}
 <link rel="stylesheet" href="https://use.typekit.net/ddm5ywz.css" />
-<link rel="stylesheet" href="/dnui/site.css" />
+<link rel="stylesheet" href="/dnui/site.css" /><style>@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){[data-dnui-tilt][data-dnui-motion="range: 50% 100%; rotateX: 0% 0deg, 100% 24deg; translateZ: 0% 0px, 100% -260px; opacity: 0% 1, 100% 0.15"]{animation:dnui-m-jg8chq linear both;animation-timeline:view();animation-range:cover 50% cover 100%}[data-dnui-motion="range: 50% 100%; translateY: 0% 0px, 100% -140px; opacity: 0% 1, 80% 0"]{animation:dnui-m-gi03ni linear both;animation-timeline:view();animation-range:cover 50% cover 100%}}@media (prefers-reduced-motion:reduce){[data-dnui-tilt][data-dnui-motion="range: 50% 100%; rotateX: 0% 0deg, 100% 24deg; translateZ: 0% 0px, 100% -260px; opacity: 0% 1, 100% 0.15"]{animation:dnui-m-jg8chq-o linear both;animation-timeline:view();animation-range:cover 50% cover 100%}[data-dnui-motion="range: 50% 100%; translateY: 0% 0px, 100% -140px; opacity: 0% 1, 80% 0"]{animation:dnui-m-gi03ni-o linear both;animation-timeline:view();animation-range:cover 50% cover 100%}}}@keyframes dnui-m-jg8chq{0%{transform:perspective(1000px) translateZ(0px) rotateX(0deg) rotateX(var(--dnui-rx,0deg)) rotateY(var(--dnui-ry,0deg));opacity:1}100%{transform:perspective(1000px) translateZ(-260px) rotateX(24deg) rotateX(var(--dnui-rx,0deg)) rotateY(var(--dnui-ry,0deg));opacity:0.15}}@keyframes dnui-m-jg8chq-o{0%{opacity:1}100%{opacity:0.15}}@keyframes dnui-m-gi03ni{0%{transform:translateY(0px);opacity:1}80%{transform:translateY(-112px);opacity:0}100%{transform:translateY(-140px);opacity:0}}@keyframes dnui-m-gi03ni-o{0%{opacity:1}80%{opacity:0}100%{opacity:0}}.dn-01829f8a:hover{transform: translateY(-4px) !important; box-shadow: 0 12px 24px rgba(0, 0, 0, 0.18) !important}</style>
 {{ end }}
 {{ define "dnui-header" }}{{ "" }}{{ end }}
 {{ define "main" }}
-<section class="profile">
-            <div class="profile-photo" style="background-image: url(https://www.brianward.us/images/profile2.jpg)"></div>
-            <section class="profile-section">
+<section class="profile dnui-gl stage" data-dnui-gl="particles; colors: #ff6b5b #5fe3e0 #ffd36b; speed: 0.6; scroll: 1.2; pointer: 0.45; count: 2200; size: 3.2">
+            <div class="profile-photo" style="background-image: url(https://www.brianward.us/images/profile2.jpg)" data-dnui-tilt="12" data-dnui-sheen="" data-dnui-motion="range: 50% 100%; rotateX: 0% 0deg, 100% 24deg; translateZ: 0% 0px, 100% -260px; opacity: 0% 1, 100% 0.15"></div>
+            <section class="profile-section" style="backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); background: rgba(15, 15, 25, 0.35); border: 1px solid rgba(255, 255, 255, 0.12)" data-dnui-motion="range: 50% 100%; translateY: 0% 0px, 100% -140px; opacity: 0% 1, 80% 0">
                 <nav class="profile-nav">
                     <a href="/favorites/">Favorites</a>
                     <a href="/projects/">Projects</a>
@@ -82,12 +82,14 @@
             <p class="profile-credit"><span>Content And Design © 2026 Brian Ward. All Rights Reserved. <br class="break-lt-1440" />Photo © <a href="https://www.spizphoto.com" target="_blank">Spiz Photography</a>. Used With Permission. <a href="/colophon/">⌘</a></span></p>
         </section>
         <div id="posts" class="page-content">
+            <h2 class="section-title" data-dnui-reveal="blur">Latest</h2>
             <div class="wrapper">
                 <div class="home h-feed">
-                    <ul class="post-list" data-dnui-view="{&quot;pageSize&quot;:25}">
+                    <ul class="post-list">
                         {{ $dnuiPages1 := where $.Site.RegularPages "Type" "post" }}
-                        {{ range $dnuiI1, $dnuiP1 := $dnuiPages1 }}
-                        <li class="h-entry" data-dnui-row=""><a class="u-url" href="{{ $dnuiP1.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP1.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP1.Date.Format "Jan 2, 2006") }}</time></span></a>
+                        {{ $dnuiPaginator1 := $.Paginate $dnuiPages1 20 }}
+                        {{ range $dnuiI1, $dnuiP1 := $dnuiPaginator1.Pages }}
+                        <li class="h-entry dn-01829f8a" style="transition: transform 0.2s ease, box-shadow 0.2s ease" data-dnui-reveal="up"><a class="u-url" href="{{ $dnuiP1.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP1.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP1.Date.Format "Jan 2, 2006") }}</time></span></a>
                             <div class="e-content">
                               {{ if $dnuiP1.Title }}
                               <h1 class="p-name">{{ $dnuiP1.Title }}</h1>
@@ -100,6 +102,17 @@
                             </div></li>
                         {{ end }}
                     </ul>
+                    {{ if gt $dnuiPaginator1.TotalPages 1 }}
+                    <nav class="dnui-pagination" aria-label="Pages">
+                        {{ if $dnuiPaginator1.HasPrev }}
+                        <a class="dnui-pagination-previous" href="{{ $dnuiPaginator1.Prev.URL }}" rel="prev">Previous</a>
+                        {{ end }}
+                        <span class="dnui-pagination-status">Page {{ $dnuiPaginator1.PageNumber }} of {{ $dnuiPaginator1.TotalPages }}</span>
+                        {{ if $dnuiPaginator1.HasNext }}
+                        <a class="dnui-pagination-next" href="{{ $dnuiPaginator1.Next.URL }}" rel="next">Next</a>
+                        {{ end }}
+                    </nav>
+                    {{ end }}
                 </div>
             </div>
         </div>
@@ -110,5 +123,7 @@
   if (src.indexOf('.m3u8') === -1 || video.canPlayType('application/vnd.apple.mpegurl')) return;
   if (window.Hls && Hls.isSupported()) { var hls = new Hls(); hls.loadSource(src); hls.attachMedia(video); }
 });</script>
-        <script src="/dnui/data-views.js"></script>
+        <script src="/dnui/interactions.js"></script>
+        <script src="/dnui/effects.js"></script>
+        <script src="/dnui/scene.js"></script>
 {{ end }}
