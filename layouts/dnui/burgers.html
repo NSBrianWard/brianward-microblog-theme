@@ -1,0 +1,43 @@
+{{ define "title" }}Brian Ward - Burgers{{ end }}
+{{ define "head" }}
+<link rel="stylesheet" href="https://use.typekit.net/ddm5ywz.css" />
+<link rel="stylesheet" href="/dnui/site.css" />
+{{ end }}
+{{ define "main" }}
+<div class="page-content">
+            <div class="wrapper">
+                <div class="post">
+                    <header class="post-header">
+                        <h1 class="post-title">Burgers</h1>
+                    </header>
+                    <article class="post-content">
+                        <p>Cheeseburgers have been <a href="https://www.leschicommunitycouncil.org/single-post/the-lost-leschi-burger" rel="noopener">a thing</a> in my family for a long time. 🍔</p>
+                        <ul class="burgers">
+                            <h3 class="dnui-data-group" data-dnui-group-heading="">Multi-National</h3>
+                            <li class="burger" data-dnui-row=""><span>Burger King</span><span class="stars"> ★★★</span></li>
+                            <li class="burger" data-dnui-row=""><span>McDonald’s</span><span class="stars"> ★★★</span></li>
+                            <li class="burger" data-dnui-row=""><span>Red Robin</span><span class="stars"> ★</span></li>
+                            <h3 class="dnui-data-group" data-dnui-group-heading="">California</h3>
+                            <li class="burger" data-dnui-row=""><span>Gordon Biersch</span><span class="stars"> ★★★★</span></li>
+                            <h3 class="dnui-data-group" data-dnui-group-heading="">Hawaii</h3>
+                            <li class="burger" data-dnui-row=""><span>Kenji Burger</span><span class="stars"> ★★★★</span></li>
+                            <h3 class="dnui-data-group" data-dnui-group-heading="">Washington</h3>
+                            <li class="burger" data-dnui-row=""><span>Dick’s Drive-In</span><span class="stars"> ★★★★★</span><small class="burger-note">Order: Dick’s Deluxe, fries, a Coca Cola (or a chocolate milkshake).</small></li>
+                            <li class="burger" data-dnui-row=""><a href="https://www.leschicommunitycouncil.org/single-post/hit-the-road-get-this-burger">Fall City Roadhouse</a><span class="stars"> ★★★★★</span></li>
+                            <li class="burger" data-dnui-row=""><span>Heyday</span><span class="stars"> ★★★★★</span></li>
+                            <li class="burger" data-dnui-row=""><span>Nordstrom Grill</span><span class="stars"> ★★★★</span></li>
+                            <li class="burger" data-dnui-row=""><span>Yardhouse</span><span class="stars"> ★★★</span></li>
+                        </ul>
+                        <p>A nascent work in progress inspired by <a href="https://burgerdigest.com" rel="noopener">Burger Digest</a>.</p>
+                    </article>
+                </div>
+            </div>
+        </div>
+        
+        <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+        <script>document.querySelectorAll('video').forEach(function (video) {
+  var src = video.getAttribute('src') || '';
+  if (src.indexOf('.m3u8') === -1 || video.canPlayType('application/vnd.apple.mpegurl')) return;
+  if (window.Hls && Hls.isSupported()) { var hls = new Hls(); hls.loadSource(src); hls.attachMedia(video); }
+});</script>
+{{ end }}

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ block "title" . }}{{ if .IsHome }}{{ .Site.Title }}{{ else if eq .Type "dnui" }}{{ .Title }}{{ else }}{{ .Title }} - {{ .Site.Title }}{{ end }}{{ end }}</title>
+{{ block "description" . }}{{ with .Description }}<meta name="description" content="{{ . }}">{{ end }}{{ end }}
+<link rel="canonical" href="{{ .Permalink }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }}{{ end }}">
+<meta property="og:url" content="{{ .Permalink }}">
+<meta property="og:site_name" content="{{ .Site.Title }}">
+{{ block "head" . }}{{ partial "dnui/head.html" . }}{{ end }}
+{{ with .Params.dnui_style }}<style>{{ . | safeCSS }}</style>{{ end }}
+{{ if templates.Exists "partials/microblog_head.html" }}{{ partial "microblog_head.html" . }}{{ end }}
+</head>
+<body>
+{{ block "dnui-header" . }}{{ if not (in .Params.dnui_hide "header") }}{{ partial "dnui/header.html" . }}{{ end }}{{ end }}
+{{ block "main" . }}{{ end }}
+{{ block "dnui-footer" . }}{{ if not (in .Params.dnui_hide "footer") }}{{ partial "dnui/footer.html" . }}{{ end }}{{ end }}
+{{ if templates.Exists "partials/custom_footer.html" }}{{ partial "custom_footer.html" . }}{{ end }}
+</body>
+</html>

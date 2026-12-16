@@ -1,0 +1,38 @@
+{{ define "title" }}Brian Ward - {{ $.Title }}{{ end }}
+{{ define "head" }}
+<link rel="stylesheet" href="https://use.typekit.net/ddm5ywz.css" />
+<link rel="stylesheet" href="/dnui/site.css" />
+{{ end }}
+{{ define "main" }}
+<div class="page-content">
+            <div class="wrapper">
+                <h1 class="page-heading">{{ $.Title }}</h1>
+                <div class="home h-feed">
+                    <ul class="post-list" data-dnui-view="{&quot;pageSize&quot;:25}">
+                        {{ $dnuiPages3 := where $.Pages "Type" "post" }}
+                        {{ range $dnuiI3, $dnuiP3 := $dnuiPages3 }}
+                        <li class="h-entry" data-dnui-row=""><a class="u-url" href="{{ $dnuiP3.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP3.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP3.Date.Format "Jan 2, 2006") }}</time></span></a>
+                            <div class="e-content">
+                              {{ if $dnuiP3.Title }}
+                              <h1 class="p-name">{{ $dnuiP3.Title }}</h1>
+                              {{ end }}{{ $dnuiP3.Content }}
+                              {{ if (index $dnuiP3.Params "youtube") }}
+                              <figure class="dnui-figure">
+                              <video controls preload="metadata" src="{{ (index $dnuiP3.Params "youtube") }}"></video>
+                              </figure>
+                              {{ end }}
+                            </div></li>
+                        {{ end }}
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+        <script>document.querySelectorAll('video').forEach(function (video) {
+  var src = video.getAttribute('src') || '';
+  if (src.indexOf('.m3u8') === -1 || video.canPlayType('application/vnd.apple.mpegurl')) return;
+  if (window.Hls && Hls.isSupported()) { var hls = new Hls(); hls.loadSource(src); hls.attachMedia(video); }
+});</script>
+        <script src="/dnui/data-views.js"></script>
+{{ end }}

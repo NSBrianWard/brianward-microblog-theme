@@ -1,0 +1,394 @@
+(function () {
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function each(list, fn) { Array.prototype.forEach.call(list, fn); }
+  function photos(g) {
+    return Array.prototype.filter.call(g.children, function (c) {
+      return !c.classList.contains('dnui-gallery-ui') && c.tagName !== 'TEMPLATE' && !c.hasAttribute('hidden') &&
+        !c.hasAttribute('data-dnui-state') && (c.tagName === 'IMG' || !!c.querySelector('img'));
+    });
+  }
+  function imageOf(item) { return item.tagName === 'IMG' ? item : item.querySelector('img'); }
+  function captionOf(item) {
+    var c = item.querySelector && item.querySelector('figcaption');
+    return (c ? c.textContent : (imageOf(item).getAttribute('alt') || '')).trim();
+  }
+  function setting(g, name, fallback) { var v = g.getAttribute('data-dnui-' + name); return v === null ? fallback : v; }
+  function button(className, label, text) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'dnui-gallery-ui ' + className; b.setAttribute('aria-label', label); b.textContent = text;
+    return b;
+  }
+
+  // One photo giving way to the next, as Keynote's transitions do.
+  function move(from, to, kind, direction, seconds) {
+    // The new photo is current at once; the old one stays in view only
+    // while it goes.
+    if (from && from !== to) { from.classList.remove('dnui-current'); from.style.zIndex = 0; }
+    to.classList.add('dnui-current');
+    to.style.zIndex = 1;
+    var done = function () {
+      if (from && from !== to) {
+        from.style.visibility = '';
+        // Its zoom is over: let it leave the GPU (a long slideshow would
+        // otherwise keep a layer per photo).
+        var gone = imageOf(from);
+        if (gone) gone.style.willChange = '';
+      }
+    };
+    if (!from || from === to || reduce || kind === 'none' || !to.animate) { done(); return; }
+    var time = { duration: kind === 'flip' ? 900 : 700, easing: 'ease-in-out', fill: 'none' };
+    var d = direction < 0 ? -1 : 1, incoming, outgoing;
+    if (kind === 'push') {
+      incoming = [{ transform: 'translateX(' + d * 100 + '%)' }, { transform: 'translateX(0)' }];
+      outgoing = [{ transform: 'translateX(0)' }, { transform: 'translateX(' + -d * 100 + '%)' }];
+    } else if (kind === 'movein') {
+      incoming = [{ transform: 'translateX(' + d * 100 + '%)' }, { transform: 'translateX(0)' }];
+      outgoing = [{ opacity: 1 }, { opacity: 1 }];
+    } else if (kind === 'flip') {
+      incoming = [{ transform: 'rotateY(' + -d * 90 + 'deg)', opacity: 0, offset: 0 }, { transform: 'rotateY(' + -d * 90 + 'deg)', opacity: 0, offset: 0.5 }, { transform: 'rotateY(0)', opacity: 1, offset: 1 }];
+      outgoing = [{ transform: 'rotateY(0)', opacity: 1, offset: 0 }, { transform: 'rotateY(' + d * 90 + 'deg)', opacity: 0, offset: 0.5 }, { transform: 'rotateY(' + d * 90 + 'deg)', opacity: 0, offset: 1 }];
+    } else {
+      incoming = [{ opacity: 0 }, { opacity: 1 }];
+      outgoing = [{ opacity: 1 }, { opacity: 0 }];
+    }
+    from.style.visibility = 'visible';
+    from.animate(outgoing, time);
+    to.animate(incoming, time).onfinish = done;
+    if (kind === 'kenburns') {
+      var image = imageOf(to);
+      if (image && image.animate) {
+        // A slow zoom has to move by fractions of a pixel each frame: on
+        // the GPU (will-change, a 3D transform) it does; drawn on the CPU
+        // it snaps to whole pixels and wobbles. The same transform
+        // functions at both ends keep the motion even.
+        var x = (Math.random() * 6 - 3).toFixed(2), y = (Math.random() * 6 - 3).toFixed(2);
+        image.style.willChange = 'transform';
+        image.style.backfaceVisibility = 'hidden';
+        image.style.transformOrigin = '50% 50%';
+        image.animate([
+          { transform: 'translate3d(0%, 0%, 0) scale(1)' },
+          { transform: 'translate3d(' + x + '%, ' + y + '%, 0) scale(1.12)' }
+        ], { duration: (seconds || 5) * 1000 + 800, easing: 'linear', fill: 'forwards' });
+      }
+    }
+  }
+
+  // A run of photos: steps, plays, and keeps its controls up to date.
+  function player(g, slides, show) {
+    var p = { index: -1, timer: null, playing: false };
+    var seconds = parseFloat(setting(g, 'interval', '5')) || 5;
+    var kind = setting(g, 'transition', 'dissolve');
+    p.go = function (n, direction) {
+      var list = slides();
+      if (!list.length) return;
+      n = (n + list.length) % list.length;
+      var from = p.index >= 0 ? list[p.index] : null;
+      if (from === list[n] && p.index >= 0) return;
+      move(from, list[n], kind, direction === undefined ? (n >= p.index ? 1 : -1) : direction, seconds);
+      p.index = n;
+      if (show) show(n, list);
+      if (p.playing) p.schedule();
+    };
+    p.schedule = function () {
+      clearTimeout(p.timer);
+      if (p.playing) p.timer = setTimeout(function () { p.go(p.index + 1, 1); }, seconds * 1000);
+    };
+    p.play = function (on) { p.playing = on && !reduce; p.schedule(); if (show) show(p.index, slides()); };
+    // A page group's view going away stops its slideshow.
+    document.addEventListener('dnui:viewhide', function (e) { if (p.playing && e.target.contains && e.target.contains(g)) p.play(false); });
+    return p;
+  }
+
+  // Full screen, like Keynote's Play.
+  function openViewer(g, start, playing) {
+    var items = photos(g);
+    if (!items.length) return;
+    var viewer = document.createElement('div');
+    viewer.className = 'dnui-viewer';
+    viewer.setAttribute('role', 'dialog'); viewer.setAttribute('aria-modal', 'true'); viewer.setAttribute('aria-label', 'Photos');
+    var stage = document.createElement('div'); stage.className = 'dnui-viewer-stage';
+    var slides = items.map(function (item) {
+      var f = document.createElement('figure');
+      var image = document.createElement('img');
+      var original = imageOf(item);
+      image.src = original.currentSrc || original.src; image.alt = original.alt || '';
+      f.appendChild(image);
+      stage.appendChild(f);
+      return f;
+    });
+    var close = button('dnui-viewer-close', 'Close', '✕');
+    var prev = button('dnui-gallery-arrow dnui-prev', 'Previous photo', '‹');
+    var next = button('dnui-gallery-arrow dnui-next', 'Next photo', '›');
+    stage.appendChild(prev); stage.appendChild(next);
+    var bar = document.createElement('div'); bar.className = 'dnui-viewer-bar';
+    var play = button('', 'Play', '▶ Play');
+    var count = document.createElement('span');
+    var caption = document.createElement('span'); caption.className = 'dnui-viewer-caption';
+    bar.appendChild(play); bar.appendChild(count); bar.appendChild(caption);
+    viewer.appendChild(stage); viewer.appendChild(bar); viewer.appendChild(close);
+    document.body.appendChild(viewer);
+    var before = document.activeElement;
+    var p = player(g, function () { return slides; }, function (n) {
+      count.textContent = (n + 1) + ' / ' + slides.length;
+      caption.textContent = captionOf(items[n]);
+      play.textContent = p.playing ? '❚❚ Pause' : '▶ Play';
+      play.setAttribute('aria-label', p.playing ? 'Pause' : 'Play');
+    });
+    function shut() {
+      clearTimeout(p.timer);
+      document.removeEventListener('keydown', keys, true);
+      if (document.fullscreenElement === viewer && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+      viewer.remove();
+      if (before && before.focus) before.focus();
+    }
+    function keys(e) {
+      if (e.key === 'Escape') { e.preventDefault(); shut(); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); p.go(p.index + 1, 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); p.go(p.index - 1, -1); }
+      else if (e.key === ' ') { e.preventDefault(); p.play(!p.playing); }
+    }
+    document.addEventListener('keydown', keys, true);
+    close.onclick = shut;
+    prev.onclick = function () { p.go(p.index - 1, -1); };
+    next.onclick = function () { p.go(p.index + 1, 1); };
+    play.onclick = function () { p.play(!p.playing); };
+    var x0 = null;
+    stage.addEventListener('pointerdown', function (e) { x0 = e.clientX; });
+    stage.addEventListener('pointerup', function (e) {
+      if (x0 === null) return;
+      var dx = e.clientX - x0; x0 = null;
+      if (Math.abs(dx) > 40) p.go(p.index + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+    });
+    p.go(start, 1);
+    p.play(playing);
+    close.focus();
+    if (playing && viewer.requestFullscreen) viewer.requestFullscreen().catch(function () {});
+    viewer.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && !viewer.isConnected) shut(); });
+  }
+
+  function slideshow(g) {
+    g.classList.add('dnui-ready');
+    var dots = document.createElement('div');
+    dots.className = 'dnui-gallery-ui dnui-gallery-dots';
+    var p = player(g, function () { return photos(g); }, function (n, list) {
+      if (g.hasAttribute('data-dnui-controls')) {
+        if (dots.children.length !== list.length) {
+          dots.textContent = '';
+          list.forEach(function (_, i) {
+            var d = document.createElement('button');
+            d.type = 'button'; d.setAttribute('aria-label', 'Photo ' + (i + 1));
+            d.onclick = function () { p.go(i); };
+            dots.appendChild(d);
+          });
+        }
+        each(dots.children, function (d, i) { d.setAttribute('aria-current', i === n ? 'true' : 'false'); });
+      }
+    });
+    if (g.hasAttribute('data-dnui-controls')) {
+      var prev = button('dnui-gallery-arrow dnui-prev', 'Previous photo', '‹');
+      var next = button('dnui-gallery-arrow dnui-next', 'Next photo', '›');
+      prev.onclick = function () { p.go(p.index - 1, -1); };
+      next.onclick = function () { p.go(p.index + 1, 1); };
+      g.appendChild(prev); g.appendChild(next); g.appendChild(dots);
+    }
+    // Hovering or focusing pauses; leaving carries on.
+    var auto = g.hasAttribute('data-dnui-autoplay');
+    g.addEventListener('mouseenter', function () { if (p.playing) { clearTimeout(p.timer); } });
+    g.addEventListener('mouseleave', function () { if (p.playing) p.schedule(); });
+    function begin() { if (p.index < 0 && photos(g).length) { p.go(0, 1); p.play(auto); } }
+    begin();
+    // Photos filled in later (live data) start it then.
+    if (window.MutationObserver) new MutationObserver(function () { begin(); if (p.index >= photos(g).length) p.go(0, 1); })
+      .observe(g, { childList: true });
+  }
+
+  // A box around a gallery that scrolls, for controls that shouldn't.
+  function holderOf(g) {
+    var holder = document.createElement('div');
+    holder.style.position = 'relative';
+    g.parentNode.insertBefore(holder, g);
+    holder.appendChild(g);
+    return holder;
+  }
+
+  function carousel(g) {
+    if (!g.hasAttribute('data-dnui-controls')) return;
+    var prev = button('dnui-gallery-arrow dnui-prev', 'Previous photos', '‹');
+    var next = button('dnui-gallery-arrow dnui-next', 'Next photos', '›');
+    var holder = holderOf(g);
+    prev.onclick = function () { g.scrollBy({ left: -g.clientWidth, behavior: reduce ? 'auto' : 'smooth' }); };
+    next.onclick = function () { g.scrollBy({ left: g.clientWidth, behavior: reduce ? 'auto' : 'smooth' }); };
+    holder.appendChild(prev); holder.appendChild(next);
+  }
+
+  // A flow: the photo in the middle is the current one. The CSS turns the
+  // others as the row scrolls (or, without scroll-linked animations, as
+  // the classes here change); this steps it with the keys, the wheel, a
+  // drag or a click on a neighbour, and can play it.
+  function flow(g) {
+    var turning = !reduce && !(window.CSS && CSS.supports && CSS.supports('animation-timeline', 'view()'));
+    g.classList.add('dnui-flow-ready');
+    if (turning) g.classList.add('dnui-flow-3d');
+    if (!g.hasAttribute('tabindex')) g.tabIndex = 0;
+    if (!g.hasAttribute('aria-roledescription')) g.setAttribute('aria-roledescription', 'carousel');
+    var holder = holderOf(g);
+    var f = { index: -1, holder: holder };
+    function nearest() {
+      var list = photos(g), middle = g.scrollLeft + g.clientWidth / 2, best = 0, distance = Infinity;
+      list.forEach(function (item, i) {
+        var d = Math.abs(item.offsetLeft + item.offsetWidth / 2 - middle);
+        if (d < distance) { distance = d; best = i; }
+      });
+      return best;
+    }
+    function mark(n) {
+      var list = photos(g);
+      if (!list.length) { f.index = -1; return; }
+      f.index = n = Math.max(0, Math.min(n, list.length - 1));
+      list.forEach(function (item, i) {
+        item.classList.toggle('dnui-current', i === n);
+        item.classList.toggle('dnui-before', i < n);
+        item.classList.toggle('dnui-after', i > n);
+        if (i === n) item.setAttribute('aria-current', 'true'); else item.removeAttribute('aria-current');
+        if (turning) item.style.zIndex = String(1000 - Math.abs(i - n));
+      });
+    }
+    f.go = function (n, instant) {
+      var list = photos(g);
+      if (!list.length) return;
+      n = Math.max(0, Math.min(n, list.length - 1));
+      var item = list[n];
+      // Until it gets there, the photos it passes don't become current.
+      target = n;
+      clearTimeout(targetTimer);
+      targetTimer = setTimeout(function () { target = -1; mark(nearest()); }, 1000);
+      g.scrollTo({ left: item.offsetLeft + item.offsetWidth / 2 - g.clientWidth / 2, behavior: instant || reduce ? 'auto' : 'smooth' });
+      mark(n);
+    };
+    var frame = 0, target = -1, targetTimer = null;
+    g.addEventListener('scroll', function () {
+      if (frame || drag) return;
+      frame = requestAnimationFrame(function () {
+        frame = 0;
+        var n = nearest();
+        if (target >= 0) { if (n !== target) return; target = -1; }
+        mark(n);
+      });
+    }, { passive: true });
+    g.addEventListener('touchstart', function () { target = -1; }, { passive: true });
+    g.addEventListener('keydown', function (e) {
+      if (e.target !== g) return;
+      var n = { ArrowRight: f.index + 1, ArrowLeft: f.index - 1, Home: 0, End: photos(g).length - 1 }[e.key];
+      if (n !== undefined) { e.preventDefault(); f.go(n); }
+      else if ((e.key === 'Enter' || e.key === ' ') && g.hasAttribute('data-dnui-lightbox') && f.index >= 0) {
+        e.preventDefault(); openViewer(g, f.index, false);
+      }
+    });
+    // An up-and-down wheel turns it a photo at a time, as Cover Flow's did;
+    // sideways (a trackpad) scrolls it as is. At either end the page scrolls.
+    var wheel = 0, wheelAt = 0;
+    g.addEventListener('wheel', function (e) {
+      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY) || e.ctrlKey) return;
+      var step = e.deltaY > 0 ? 1 : -1, n = f.index + step;
+      if (n < 0 || n >= photos(g).length) return;
+      e.preventDefault();
+      wheel += e.deltaY * (e.deltaMode === 1 ? 30 : 1);
+      var now = Date.now();
+      if (Math.abs(wheel) >= 40 && now - wheelAt > 120) { wheel = 0; wheelAt = now; f.go(n); }
+    }, { passive: false });
+    // A finger scrolls it already; a mouse drags it.
+    var drag = null, dragged = false;
+    g.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    g.addEventListener('pointerdown', function (e) {
+      dragged = false;
+      target = -1;
+      if (e.pointerType === 'mouse' && e.button === 0) drag = { x: e.clientX, left: g.scrollLeft, id: e.pointerId };
+    });
+    g.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x;
+      if (!dragged && Math.abs(dx) > 5) {
+        dragged = true;
+        g.classList.add('dnui-dragging');
+        try { g.setPointerCapture(drag.id); } catch (_) {}
+      }
+      if (dragged) { g.scrollLeft = drag.left - dx; mark(nearest()); }
+    });
+    function release() {
+      if (!drag) return;
+      drag = null;
+      if (dragged) { g.classList.remove('dnui-dragging'); f.go(nearest()); }
+    }
+    g.addEventListener('pointerup', release);
+    g.addEventListener('pointercancel', release);
+    // A click on a neighbour turns it to the front (a click on the front
+    // one opens it, if the gallery opens full screen).
+    g.addEventListener('click', function (e) {
+      if (dragged) { dragged = false; e.preventDefault(); e.stopImmediatePropagation(); return; }
+      var list = photos(g);
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].contains(e.target)) {
+          if (i !== f.index) { e.preventDefault(); e.stopImmediatePropagation(); f.go(i); }
+          return;
+        }
+      }
+    });
+    if (g.hasAttribute('data-dnui-controls')) {
+      var prev = button('dnui-gallery-arrow dnui-prev', 'Previous photo', '‹');
+      var next = button('dnui-gallery-arrow dnui-next', 'Next photo', '›');
+      prev.onclick = function () { f.go(f.index - 1); };
+      next.onclick = function () { f.go(f.index + 1); };
+      holder.appendChild(prev); holder.appendChild(next);
+    }
+    // Playing steps along by itself, back to the start after the last;
+    // hovering or focusing pauses it.
+    if (g.hasAttribute('data-dnui-autoplay') && !reduce) {
+      var seconds = parseFloat(setting(g, 'interval', '5')) || 5, timer = null, paused = false;
+      var tick = function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          if (!paused) { var count = photos(g).length; if (count) f.go(f.index + 1 >= count ? 0 : f.index + 1); }
+          tick();
+        }, seconds * 1000);
+      };
+      holder.addEventListener('mouseenter', function () { paused = true; });
+      holder.addEventListener('mouseleave', function () { paused = false; });
+      g.addEventListener('focus', function () { paused = true; });
+      g.addEventListener('blur', function () { paused = false; });
+      tick();
+    }
+    mark(nearest());
+    // Photos filled in later (live data) take their places.
+    if (window.MutationObserver) new MutationObserver(function () { mark(nearest()); }).observe(g, { childList: true });
+    return f;
+  }
+
+  function setUp(g) {
+    var layout = g.getAttribute('data-dnui-gallery');
+    var ui = g;
+    if (layout === 'slideshow') slideshow(g);
+    else if (layout === 'carousel') carousel(g);
+    else if (layout === 'flow') ui = flow(g).holder;
+    if (g.hasAttribute('data-dnui-play')) {
+      var play = button('dnui-gallery-play', 'Play the photos full screen', '▶ Play');
+      play.onclick = function () { openViewer(g, 0, true); };
+      ui.appendChild(play);
+    }
+    if (g.hasAttribute('data-dnui-lightbox')) {
+      g.addEventListener('click', function (e) {
+        var image = e.target.closest && e.target.closest('img');
+        if (!image || e.target.closest('a')) return;
+        var items = photos(g);
+        for (var i = 0; i < items.length; i++) if (items[i] === image || items[i].contains(image)) { openViewer(g, i, false); return; }
+      });
+    }
+  }
+  // Each gallery once (a page group's router brings in more views).
+  function start(root) {
+    each((root || document).querySelectorAll('[data-dnui-gallery]'), function (g) {
+      if (!g.__dnuiReady) { g.__dnuiReady = true; setUp(g); }
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { start(); }); else start();
+  document.addEventListener('dnui:viewadded', function (e) { start(e.target); });
+})();

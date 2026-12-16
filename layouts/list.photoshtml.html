@@ -1,0 +1,29 @@
+{{ define "title" }}Brian Ward - Photos{{ end }}
+{{ define "head" }}
+<link rel="stylesheet" href="https://use.typekit.net/ddm5ywz.css" />
+<link rel="stylesheet" href="/dnui/site.css" />
+{{ end }}
+{{ define "main" }}
+<div class="page-content">
+            <div class="wrapper">
+                <div class="photos" style="--dnui-columns: 3; --dnui-gap: 16px; --dnui-ratio: 1" data-dnui-gallery="masonry" data-dnui-autoplay="" data-dnui-controls="">
+                    {{ $dnuiPages6 := where $.Site.RegularPages "Type" "post" }}
+                    {{ $dnuiPages6 = where $dnuiPages6 "Params.photos" "!=" nil }}
+                    {{ range $dnuiI6, $dnuiP6 := $dnuiPages6 }}
+                    {{ range $dnuiJ7, $dnuiV7 := $dnuiP6.Params.photos }}
+                    <figure>
+                        <a href="{{ $dnuiP6.RelPermalink }}"><img src="{{ $dnuiV7 }}" alt="" loading="lazy" /></a>
+                    </figure>
+                    {{ end }}
+                    {{ end }}
+                </div>
+            </div>
+        </div>
+        
+        <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+        <script>document.querySelectorAll('video').forEach(function (video) {
+  var src = video.getAttribute('src') || '';
+  if (src.indexOf('.m3u8') === -1 || video.canPlayType('application/vnd.apple.mpegurl')) return;
+  if (window.Hls && Hls.isSupported()) { var hls = new Hls(); hls.loadSource(src); hls.attachMedia(video); }
+});</script>
+{{ end }}

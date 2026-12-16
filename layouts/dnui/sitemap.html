@@ -1,0 +1,50 @@
+{{ define "title" }}Brian Ward - Site Map{{ end }}
+{{ define "head" }}
+<link rel="stylesheet" href="https://use.typekit.net/ddm5ywz.css" />
+<link rel="stylesheet" href="/dnui/site.css" />
+{{ end }}
+{{ define "main" }}
+<div class="page-content">
+            <div class="wrapper">
+                <div class="post">
+                    <header class="post-header">
+                        <h1 class="post-title">Site Map</h1>
+                    </header>
+                    <article class="post-content">
+                        <p><a href="/" rel="noopener">Home</a></p>
+                        <p><strong>Content</strong></p>
+                        <ul>
+                            <li><a href="/projects/" rel="noopener">Projects</a></li>
+                            <li><a href="/#posts" rel="noopener">Blog</a></li>
+                            <li><a href="/photos/" rel="noopener">Photos</a></li>
+                            <li><a href="/music/" rel="noopener">Music</a></li>
+                            <li><a href="/archive/" rel="noopener">Archive</a></li>
+                        </ul>
+                        <p><strong>Resources</strong></p>
+                        <ul>
+                            <li><a href="/favorites/" rel="noopener">Favorites</a></li>
+                            <li><a href="/links/" rel="noopener">Links</a></li>
+                            <li><a href="/blogroll/" rel="noopener">Blogroll</a></li>
+                            <li><a href="/social/" rel="noopener">Social</a></li>
+                        </ul>
+                        <p><strong>About</strong></p>
+                        <ul>
+                            <li><a href="/colophon/" rel="noopener">Colophon</a></li>
+                        </ul>
+                        <p><strong>External</strong></p>
+                        <ul>
+                            <li><a href="https://linktr.ee/brianward" rel="noopener">Linktree</a></li>
+                        </ul>
+                        <p>You can also download my <a href="https://www.brianward.us/uploads/brian-ward-resume.pdf" rel="noopener">resume</a>.</p>
+                    </article>
+                </div>
+            </div>
+        </div>
+        
+        <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+        <script>document.querySelectorAll('video').forEach(function (video) {
+  var src = video.getAttribute('src') || '';
+  if (src.indexOf('.m3u8') === -1 || video.canPlayType('application/vnd.apple.mpegurl')) return;
+  if (window.Hls && Hls.isSupported()) { var hls = new Hls(); hls.loadSource(src); hls.attachMedia(video); }
+});</script>
+{{ end }}

@@ -1,0 +1,34 @@
+{{ define "title" }}Brian Ward - Archive{{ end }}
+{{ define "head" }}
+<link rel="stylesheet" href="https://use.typekit.net/ddm5ywz.css" />
+<link rel="stylesheet" href="/dnui/site.css" />
+{{ end }}
+{{ define "main" }}
+<div class="page-content">
+            <div class="wrapper">
+                <div class="archive_categories">
+                    {{ $dnuiPages4 := $.Site.Taxonomies.categories.Alphabetical }}
+                    {{ range $dnuiI4, $dnuiP4 := $dnuiPages4 }}
+                    <p><a href="{{ $dnuiP4.Page.RelPermalink }}">{{ $dnuiP4.Page.Title }}</a></p>
+                    {{ end }}
+                </div>
+                <div class="h-feed archive" data-dnui-view="{&quot;search&quot;:true}">
+                    {{ $dnuiPages5 := where $.Site.RegularPages "Type" "post" }}
+                    {{ range $dnuiPages5.GroupByDate "January 2006" }}
+                    <h3 class="dnui-data-group" data-dnui-group-heading>{{ .Key }}</h3>
+                    {{ range $dnuiI5, $dnuiP5 := .Pages }}
+                    <p class="h-entry" data-dnui-row=""><a class="u-url" href="{{ $dnuiP5.RelPermalink }}"><time class="dt-published" datetime="{{ ($dnuiP5.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP5.Date.Format "2006-01-02") }}</time></a>: <span class="p-summary">{{ with $dnuiP5.Title }}{{ . }}{{ else }}{{ $dnuiP5.Summary | plainify | htmlUnescape | truncate 90 }}{{ end }}</span></p>
+                    {{ end }}
+                    {{ end }}
+                </div>
+            </div>
+        </div>
+        
+        <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+        <script>document.querySelectorAll('video').forEach(function (video) {
+  var src = video.getAttribute('src') || '';
+  if (src.indexOf('.m3u8') === -1 || video.canPlayType('application/vnd.apple.mpegurl')) return;
+  if (window.Hls && Hls.isSupported()) { var hls = new Hls(); hls.loadSource(src); hls.attachMedia(video); }
+});</script>
+        <script src="/dnui/data-views.js"></script>
+{{ end }}

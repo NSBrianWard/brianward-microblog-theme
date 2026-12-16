@@ -1,0 +1,114 @@
+{{ define "title" }}Brian Ward{{ end }}
+{{ define "description" }}<meta name="description" content="I&#39;m a Seattle-based nerd working in the video game industry.">{{ end }}
+{{ define "head" }}
+<link rel="stylesheet" href="https://use.typekit.net/ddm5ywz.css" />
+<link rel="stylesheet" href="/dnui/site.css" />
+{{ end }}
+{{ define "dnui-header" }}{{ "" }}{{ end }}
+{{ define "main" }}
+<section class="profile">
+            <div class="profile-photo" style="background-image: url(https://www.brianward.us/images/profile2.jpg)"></div>
+            <section class="profile-section">
+                <nav class="profile-nav">
+                    <a href="/favorites/">Favorites</a>
+                    <a href="/projects/">Projects</a>
+                    <a href="#posts">Blog</a>
+                    <a href="/photos/">Photos</a>
+                </nav>
+                <div class="profile-block">
+                    <h1><a href="/">Brian<br />Ward</a></h1>
+                    <ul>
+                        <li><a href="https://www.linkedin.com/in/brianscottward/" target="_blank">LinkedIn</a></li>
+                        <li><a href="https://www.brianward.us/uploads/brian-ward-resume.pdf" target="_blank">Resume</a></li>
+                        <li><a href="mailto:hello@example.com?subject=Inquiry%20from%20Your%20Website&amp;body=Hi%20Brian%2C%0D%0A%0D%0AI%20came%20across%20your%20website%20and%20wanted%20to%20reach%20out.%20%5BMention%20your%20reason%20for%20contacting%20here.%5D%0D%0A%0D%0ALooking%20forward%20to%20hearing%20from%20you!%0D%0A%0D%0ABest%2C%0D%0A%0D%0A%5BYour%20Name%5D" title="FACF&nbsp;4D7C&nbsp;0AF3&nbsp;9057&nbsp;3787&nbsp;&nbsp;FEC0&nbsp;B597&nbsp;5E9A&nbsp;B6E5&nbsp;BA48">Contact</a></li>
+                    </ul>
+                    <p>I'm a Seattle-based nerd working in the video game industry.</p>
+                </div>
+                <div class="profile-photo-sm"></div>
+                <hr />
+                <div class="profile-block">
+                    <h2>Current Role</h2>
+                    <dl>
+                        <dt>
+                            Build Manager
+                        </dt>
+                        <dd>
+                            <a href="https://www.unchained-entertainment.com" target="_blank">Unchained Entertainment</a>
+                        </dd>
+                    </dl>
+                </div>
+                <div class="profile-block">
+                    <h2>Previous Roles</h2>
+                    <dl>
+                        <dt>
+                            Community Manager / Web Developer
+                        </dt>
+                        <dd>
+                            <a href="https://www.runicgames.com" target="_blank">Runic Games</a>
+                        </dd>
+                        <dt>
+                            Product Feedback Analyst
+                        </dt>
+                        <dd>
+                            CompuCom @ 
+                            <a href="https://www.microsoft.com" target="_blank">Microsoft</a>
+                        </dd>
+                        <dt>
+                            Level 2 Support Agent
+                        </dt>
+                        <dd>
+                            Volt @ VMC (
+                            <a href="https://realnetworks.com" target="_blank">RealNetworks</a>)
+                        </dd>
+                    </dl>
+                </div>
+                <div class="profile-block">
+                    <h2>Find Me on Social Media</h2>
+                    <ul>
+                        <li><a href="https://www.threads.net/@bsward" target="_blank">Threads</a></li>
+                        <li><a href="https://mastodon.online/@brianward" target="_blank">Mastodon</a></li>
+                        <li><a href="https://linktr.ee/brianward" target="_blank">Linktree</a></li>
+                    </ul>
+                </div>
+                <div class="profile-block">
+                    <h3>Member</h3>
+                    <ul>
+                        <li><a href="https://www.dsausa.org" target="_blank"><img src="https://www.brianward.us/images/dsa.svg" alt="DSA" /></a></li>
+                        <li><a href="https://www.iww.org" target="_blank"><img src="https://www.brianward.us/images/iww.svg" alt="IWW" /></a></li>
+                    </ul>
+                </div>
+                <div class="profile-block apps"></div>
+            </section>
+            <p class="profile-credit"><span>Content And Design © 2026 Brian Ward. All Rights Reserved. <br class="break-lt-1440" />Photo © <a href="https://www.spizphoto.com" target="_blank">Spiz Photography</a>. Used With Permission. <a href="/colophon/">⌘</a></span></p>
+        </section>
+        <div id="posts" class="page-content">
+            <div class="wrapper">
+                <div class="home h-feed">
+                    <ul class="post-list" data-dnui-view="{&quot;pageSize&quot;:25}">
+                        {{ $dnuiPages1 := where $.Site.RegularPages "Type" "post" }}
+                        {{ range $dnuiI1, $dnuiP1 := $dnuiPages1 }}
+                        <li class="h-entry" data-dnui-row=""><a class="u-url" href="{{ $dnuiP1.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP1.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP1.Date.Format "Jan 2, 2006") }}</time></span></a>
+                            <div class="e-content">
+                              {{ if $dnuiP1.Title }}
+                              <h1 class="p-name">{{ $dnuiP1.Title }}</h1>
+                              {{ end }}{{ $dnuiP1.Content }}
+                              {{ if (index $dnuiP1.Params "youtube") }}
+                              <figure class="dnui-figure">
+                              <video controls preload="metadata" src="{{ (index $dnuiP1.Params "youtube") }}"></video>
+                              </figure>
+                              {{ end }}
+                            </div></li>
+                        {{ end }}
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+        <script>document.querySelectorAll('video').forEach(function (video) {
+  var src = video.getAttribute('src') || '';
+  if (src.indexOf('.m3u8') === -1 || video.canPlayType('application/vnd.apple.mpegurl')) return;
+  if (window.Hls && Hls.isSupported()) { var hls = new Hls(); hls.loadSource(src); hls.attachMedia(video); }
+});</script>
+        <script src="/dnui/data-views.js"></script>
+{{ end }}
