@@ -405,6 +405,7 @@
     root.style.setProperty('--dnui-behind-bg', pageColour() || 'Canvas');
     root.style.setProperty('--dnui-page', own || pageColour() || 'Canvas');
     root.style.setProperty('--dnui-behind-top', top + 'px');
+    root.style.setProperty('--dnui-behind-sy', Math.max(.86, Math.min(.98, (innerHeight - top + 1) / innerHeight)).toFixed(4));
     root.style.setProperty('--dnui-behind-filter', dark ? 'brightness(.62)' : 'brightness(.86)');
     root.style.setProperty('--dnui-stack-field', cardField() || 'color-mix(in oklab,Canvas 86%,CanvasText)');
     root.style.setProperty('--dnui-stack-shadow', cardGlow() || '0 -10px 40px -12px rgb(0 0 0/.3),0 -2px 10px rgb(0 0 0/.08)');
@@ -417,12 +418,17 @@
     var first = main.getBoundingClientRect().top + window.scrollY;
     root.style.setProperty('--dnui-front-gap', Math.max(0, Math.round(stack.top + 22 - first)) + 'px');
   }
-  function unstack() {
+  // (Its look stays while the list comes forward: the transition draws
+  // it from there.)
+  function unstack(keepLook) {
     if (!stack) return;
     stack.el.remove();
     stack = null;
     root.classList.remove('dnui-stacked');
-    ['--dnui-page', '--dnui-behind-bg', '--dnui-front-gap', '--dnui-behind-top', '--dnui-behind-filter', '--dnui-stack-field', '--dnui-stack-shadow'].forEach(function (k) { root.style.removeProperty(k); });
+    if (!keepLook) unlook();
+  }
+  function unlook() {
+    ['--dnui-page', '--dnui-behind-bg', '--dnui-front-gap', '--dnui-behind-top', '--dnui-behind-sy', '--dnui-behind-filter', '--dnui-stack-field', '--dnui-stack-shadow'].forEach(function (k) { root.style.removeProperty(k); });
   }
   // The field behind cards: a shade below the page's own colour.
   function cardField() {
@@ -804,13 +810,13 @@
         main.parentNode.replaceChild(fresh, main);
         main = fresh;
         if (built) {
-          unstack();
+          unstack(true);
           stack = built;
           document.body.appendChild(stack.el);
           stack.settle();
           root.classList.add('dnui-stacked');
           placeFront();
-        } else if (plan !== 'restack') unstack();
+        } else if (plan !== 'restack') unstack(moving);
         shown = path(url);
         dropStyles(styles.wanted);
         applyHead(doc, url);
@@ -836,6 +842,7 @@
         root.removeAttribute('data-dnui-back');
         root.style.removeProperty('--dnui-cards-field'); root.style.removeProperty('--dnui-cards-shadow');
         if (moving) { moving = false; still(false); }
+        if (!stack) unlook();
         if (later) {
           var to = later;
           later = null;
