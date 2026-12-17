@@ -184,6 +184,22 @@
   document.addEventListener('dnui:viewshow', function (e) { if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-dnui-main')) tint(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tint); else tint();
 })();(function () {
+  var key = 'dnui-page-motion';
+  function on() { try { return localStorage.getItem(key) !== 'off'; } catch (_) { return true; } }
+  function mark() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-dnui-motion-switch]'), function (b) {
+      b.setAttribute('aria-checked', on() ? 'true' : 'false');
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-dnui-motion-switch]');
+    if (!b) return;
+    try { localStorage.setItem(key, on() ? 'off' : 'on'); } catch (_) {}
+    mark();
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mark); else mark();
+  document.addEventListener('dnui:viewshow', mark);
+})();(function () {
   var main = document.querySelector('[data-dnui-main]');
   if (!main || !window.history || !history.pushState || !window.fetch || !window.DOMParser || !window.Promise
       || location.protocol === 'file:' || window.__dnuiNavigation) return;
@@ -194,6 +210,25 @@
   function each(list, fn) { Array.prototype.forEach.call(list, fn); }
   function bare(href) { var u = new URL(href, location.href); u.hash = ''; return u.href; }
   function reduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  // Cards go along the site's navigation: its links in the shared blocks
+  // (the header's first), in order. A page further along comes in from
+  // the right; one before it, from the left. A page that isn't in it
+  // goes by history (Back comes from the left).
+  function path(u) { return u.pathname.replace(/index\.html?$/i, ''); }
+  var shown = path(location);
+  function along(url, back) {
+    var at = {}, n = 0;
+    each(document.querySelectorAll('[data-dnui-shared] a[href]'), function (a) {
+      var u = new URL(a.href, location.href);
+      if (u.origin !== location.origin) return;
+      var p = path(u);
+      if (!(p in at)) at[p] = n++;
+    });
+    var from = at[shown], to = at[path(url)];
+    if (from === undefined || to === undefined || from === to) return back;
+    return to < from;
+  }
+  function cardsOff() { try { return localStorage.getItem('dnui-page-motion') === 'off'; } catch (_) { return false; } }
   function signal(el, name) {
     var e;
     try { e = new CustomEvent(name, { bubbles: true }); } catch (_) { e = document.createEvent('Event'); e.initEvent(name, true, false); }
@@ -337,6 +372,13 @@
     sent = {};
     sharedIn(doc).forEach(function (el) { sent[el.getAttribute('data-dnui-shared')] = plain(el); });
   }
+  // During a transition each shared block is a layer of its own, held
+  // still while the page moves (sharedStillCSS).
+  function still(on) {
+    sharedIn(document).forEach(function (el) {
+      el.style.viewTransitionName = on ? 'dnui-shared-' + el.getAttribute('data-dnui-shared') : '';
+    });
+  }
   function applyShared(doc, nextMain) {
     var live = {}, keep = {}, added = [];
     sharedIn(document).forEach(function (el) { live[el.getAttribute('data-dnui-shared')] = el; });
@@ -439,6 +481,9 @@
 
   function show(doc, next, url, push, y, back) {
     var style = next.getAttribute('data-dnui-main') || main.getAttribute('data-dnui-main') || 'none';
+    if (style === 'cards') {
+      if (cardsOff()) style = 'fade'; else back = along(url, back);
+    }
     var styles = addStyles(doc, url.href);
     var hrefs = doc.querySelectorAll('script');
     return styles.ready.then(function () {
@@ -454,8 +499,10 @@
         signal(main, 'dnui:viewhide');
         fresh = document.importNode(next, true);
         added = applyShared(doc, next);
+        if (moving) still(true);
         main.parentNode.replaceChild(fresh, main);
         main = fresh;
+        shown = path(url);
         dropStyles(styles.wanted);
         applyHead(doc, url);
         applyBody(doc);
@@ -473,9 +520,16 @@
       function done() {
         root.removeAttribute('data-dnui-vt');
         root.removeAttribute('data-dnui-back');
+        if (moving) { moving = false; still(false); }
       }
+      var moving = false;
       if (style !== 'none' && document.startViewTransition && !reduced()) {
+        moving = true;
         root.setAttribute('data-dnui-vt', style);
+        // The frame holds still, so it's pictured once, already showing
+        // where it's going (WebKit draws only that first picture of it).
+        markCurrent();
+        still(true);
         if (back) root.setAttribute('data-dnui-back', '');
         var t = document.startViewTransition(swap);
         t.finished.then(done, done);
