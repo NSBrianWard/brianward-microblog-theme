@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="{{ .Site.Title }}">
 {{ block "head" . }}{{ partial "dnui/head.html" . }}{{ end }}
 {{ partial "dnui/shared-style.html" . }}
-<style>html.dnui-later-page [data-dnui-first-page]{display:none!important}</style><script>(function(d){function f(){var m=/\/page\/([2-9]|[1-9][0-9]+)\/?$/.exec(location.pathname);d.classList.toggle('dnui-later-page',!!m);if(m)d.style.setProperty('--dnui-page-number','"'+m[1]+'"');else d.style.removeProperty('--dnui-page-number')}f();document.addEventListener('dnui:viewshow',f)})(document.documentElement)</script>
+<style>html.dnui-later-page [data-dnui-first-page]{display:none!important}</style><script>(function(d){function f(){var m=/\/page\/([2-9]|[1-9][0-9]+)\/?$/.exec(location.pathname);d.classList.toggle('dnui-later-page',!!m);if(m)d.style.setProperty('--dnui-page-number','"'+m[1]+'"');else d.style.removeProperty('--dnui-page-number')}f();document.addEventListener('dnui:viewswap',f);document.addEventListener('dnui:viewshow',f)})(document.documentElement)</script>
 {{ with .Params.dnui_style }}<style>{{ . | safeCSS }}</style>{{ end }}
 {{ if templates.Exists "partials/microblog_head.html" }}{{ partial "microblog_head.html" . }}{{ end }}
 </head>

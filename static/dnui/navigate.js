@@ -376,6 +376,9 @@
       each(el.attributes, function (a) { if (a.name !== 'style' && a.name !== 'id') d.setAttribute(a.name, a.value); });
       d.classList.add(name);
       d.classList.remove('dnui-stacked');
+      // Its colour as it was: a background that follows the page's scroll
+      // would follow the item's instead.
+      d.style.backgroundColor = getComputedStyle(el).backgroundColor;
       return d;
     }
     var fakeRoot = standIn(root, 'dnui-html'), fakeBody = standIn(document.body, 'dnui-body');
@@ -389,7 +392,7 @@
     }
     if (inside !== behind) inside.appendChild(sheetsFor());
     var own = document.createElement('style');
-    own.textContent = '.dnui-html,.dnui-body{min-height:100%;margin:0}.dnui-behind-page{padding-top:' + at + 'px}.dnui-behind-page>div{display:block}';
+    own.textContent = '.dnui-html,.dnui-body{min-height:100%;margin:0;animation:none!important;transition:none!important}.dnui-behind-page{padding-top:' + at + 'px}.dnui-behind-page>div{display:block}';
     inside.appendChild(own);
     each(copy.querySelectorAll('img'), function (im) { if (!im.complete) im.addEventListener('load', settle); });
     var page = document.createElement('div');
@@ -809,6 +812,9 @@
         }
         main.parentNode.replaceChild(fresh, main);
         main = fresh;
+        // At once, before it's drawn (its scripts, and dnui:viewshow, come
+        // after): what depends only on the address follows it now.
+        signal(fresh, 'dnui:viewswap');
         if (built) {
           unstack(true);
           stack = built;
