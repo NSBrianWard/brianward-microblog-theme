@@ -3,7 +3,7 @@
   window.__dnuiSiteSearch = true;
   var me = document.currentScript, base = me && me.src ? me.src : null;
   var SEL = '[data-dnui-site-search]', LIMIT = 50;
-  var items = null, cats = [], loading = null, dlg, input, list, status, chips, active = -1, shown = [], before = null;
+  var items = null, cats = [], loading = null, dlg, input, list, status, chips, active = -1, shown = [], before = null, followed = false;
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   // Lower case without accents, the same length as what it folds.
   function fold(s) { return (s || '').toLowerCase().replace(/[^\u0000-\u007f]/g, function (c) { return c.normalize ? c.normalize('NFD')[0] : c; }); }
@@ -165,13 +165,28 @@
     // A result followed: the panel goes, then the page (in place or not).
     dlg.addEventListener('click', function (e) {
       if (e.target === dlg) { shut(); return; }
-      if (e.target.closest && e.target.closest('a[href]')) shut();
+      if (e.target.closest && e.target.closest('a[href]')) { followed = true; shut(); }
     });
+    // On a phone: scrolling the results puts the keyboard away (so they
+    // have the screen), and a drag anywhere else in the panel doesn't
+    // scroll the page behind it.
+    body.addEventListener('touchmove', function () { if (document.activeElement === input) input.blur(); }, { passive: true });
+    dlg.addEventListener('touchmove', function (e) {
+      if (!(body.contains(e.target) && body.scrollHeight > body.clientHeight)) e.preventDefault();
+    }, { passive: false });
     dlg.addEventListener('close', function () {
       document.documentElement.classList.remove('dnui-search-open');
-      if (before && before.focus && document.contains(before)) before.focus({ preventScroll: true });
+      if (window.visualViewport) visualViewport.removeEventListener('resize', fit);
+      // Back to the button, unless a result took the visitor elsewhere.
+      if (!followed && before && before.focus && document.contains(before)) before.focus({ preventScroll: true });
+      followed = false;
     });
     document.body.appendChild(dlg);
+  }
+  // The panel fits what the keyboard leaves of the screen, so the last
+  // results aren't under it with nothing to scroll.
+  function fit() {
+    if (dlg && window.visualViewport) dlg.style.setProperty('--dnui-search-room', Math.round(visualViewport.height) + 'px');
   }
   function shut() { if (dlg && dlg.open) { if (dlg.close) dlg.close(); else { dlg.removeAttribute('open'); dlg.dispatchEvent(new Event('close')); } } }
   function open(b) {
@@ -180,6 +195,7 @@
     before = document.activeElement;
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
     document.documentElement.classList.add('dnui-search-open');
+    if (window.visualViewport) { visualViewport.addEventListener('resize', fit); fit(); }
     input.focus(); input.select();
     render();
     if (!items) {

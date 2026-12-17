@@ -455,7 +455,7 @@
         if (push) {
           var heading = shown.fresh.querySelector('h1') || shown.fresh.querySelector('h2');
           if (heading) {
-            if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+            if (!heading.hasAttribute('tabindex')) { heading.setAttribute('tabindex', '-1'); heading.setAttribute('data-dnui-arrival', ''); }
             try { heading.focus({ preventScroll: true }); } catch (_) {}
           }
         }
