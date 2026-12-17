@@ -8,7 +8,9 @@
 {{ define "main" }}
 <div class="page-content">
             <div class="wrapper">
-                <h1 class="page-heading">{{ $.Title }}</h1>
+                <header class="post-header page-hero category-hero">
+                    <h1 class="post-title">{{ $.Title }}</h1>
+                </header>
                 <div class="home h-feed">
                     <ul class="post-list" data-dnui-view="{&quot;pageSize&quot;:25}">
                         {{ $dnuiPages2 := where $.Pages "Type" "post" }}

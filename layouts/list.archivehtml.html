@@ -7,18 +7,21 @@
 {{ define "main" }}
 <div class="page-content">
             <div class="wrapper">
+                <header class="post-header page-hero">
+                    <h1 class="post-title">Archive</h1>
+                </header>
                 <div class="archive_categories">
                     {{ $dnuiPages3 := $.Site.Taxonomies.categories.Alphabetical }}
                     {{ range $dnuiI3, $dnuiP3 := $dnuiPages3 }}
                     <p><a href="{{ $dnuiP3.Page.RelPermalink }}">{{ $dnuiP3.Page.Title }}</a></p>
                     {{ end }}
                 </div>
-                <div class="h-feed archive" data-dnui-view="{&quot;search&quot;:true}">
+                <div class="h-feed archive">
                     {{ $dnuiPages4 := where $.Site.RegularPages "Type" "post" }}
                     {{ range $dnuiPages4.GroupByDate "January 2006" }}
-                    <h3 class="dnui-data-group" data-dnui-group-heading>{{ .Key }}</h3>
+                    <h3 class="dnui-data-group">{{ .Key }}</h3>
                     {{ range $dnuiI4, $dnuiP4 := .Pages }}
-                    <p class="h-entry" data-dnui-row=""><a class="u-url" href="{{ $dnuiP4.RelPermalink }}"><time class="dt-published" datetime="{{ ($dnuiP4.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP4.Date.Format "2006-01-02") }}</time></a>: <span class="p-summary">{{ with $dnuiP4.Title }}{{ . }}{{ else }}{{ $dnuiP4.Summary | plainify | htmlUnescape | truncate 90 }}{{ end }}</span></p>
+                    <p class="h-entry"><a class="u-url" href="{{ $dnuiP4.RelPermalink }}"><time class="dt-published" datetime="{{ ($dnuiP4.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP4.Date.Format "2006-01-02") }}</time></a>: <span class="p-summary">{{ with $dnuiP4.Title }}{{ . }}{{ else }}{{ $dnuiP4.Summary | plainify | htmlUnescape | truncate 90 }}{{ end }}</span></p>
                     {{ end }}
                     {{ end }}
                 </div>
@@ -31,5 +34,4 @@
   if (src.indexOf('.m3u8') === -1 || video.canPlayType('application/vnd.apple.mpegurl')) return;
   if (window.Hls && Hls.isSupported()) { var hls = new Hls(); hls.loadSource(src); hls.attachMedia(video); }
 });</script>
-        <script src="/dnui/data-views.js"></script>
 {{ end }}
