@@ -168,11 +168,16 @@
       if (e.target.closest && e.target.closest('a[href]')) { followed = true; shut(); }
     });
     // On a phone: scrolling the results puts the keyboard away (so they
-    // have the screen). The CSS keeps a drag anywhere else in the panel
-    // from scrolling the page behind it (touch-action), with no blocking
-    // touchmove listener: one made iOS Safari hand the results' scroll a
-    // few pixels at a time, so the page seemed to take it instead.
-    body.addEventListener('touchmove', function () { if (document.activeElement === input) input.blur(); }, { passive: true });
+    // have the screen), once the finger lifts. Put away as the drag began,
+    // the panel grew under it and iOS dropped the scroll, so the results
+    // seemed not to scroll until the keyboard had gone. The CSS keeps a
+    // drag anywhere else in the panel from scrolling the page behind it
+    // (touch-action), with no blocking touchmove listener: one made iOS
+    // Safari hand the results' scroll a few pixels at a time.
+    var dragged = false;
+    body.addEventListener('touchstart', function () { dragged = false; }, { passive: true });
+    body.addEventListener('touchmove', function () { dragged = true; }, { passive: true });
+    body.addEventListener('touchend', function () { if (dragged && document.activeElement === input) input.blur(); dragged = false; }, { passive: true });
     dlg.addEventListener('close', closed);
     document.body.appendChild(dlg);
   }
