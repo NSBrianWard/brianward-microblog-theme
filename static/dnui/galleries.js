@@ -156,7 +156,17 @@
       play.innerHTML = icons[p.playing ? 'pause' : 'play'];
       play.setAttribute('aria-label', p.playing ? 'Pause' : 'Play');
     });
+    // Back closes it, as on a phone, and leaves the page where it was: it
+    // has a place in the history of its own, taken back off when it's
+    // closed another way.
+    var marked = false;
+    try { history.pushState(Object.assign({}, history.state, { dnuiViewer: true }), ''); marked = true; } catch (_) {}
+    function popped() { marked = false; shut(); }
+    window.addEventListener('popstate', popped);
     function shut() {
+      if (!viewer.isConnected) return;
+      window.removeEventListener('popstate', popped);
+      if (marked) { marked = false; history.back(); }
       clearTimeout(p.timer);
       document.removeEventListener('keydown', keys, true);
       if (document.fullscreenElement === viewer && document.exitFullscreen) document.exitFullscreen().catch(function () {});

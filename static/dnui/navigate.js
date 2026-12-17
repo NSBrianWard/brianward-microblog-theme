@@ -228,6 +228,12 @@
     if (from === undefined || to === undefined || from === to) return back;
     return to < from;
   }
+  // The field behind cards: a shade below the page's own colour.
+  function cardField() {
+    var none = /^(transparent|rgba\(0, 0, 0, 0\))$/, c = getComputedStyle(document.body).backgroundColor;
+    if (none.test(c)) c = getComputedStyle(document.documentElement).backgroundColor;
+    return none.test(c) ? '' : 'color-mix(in oklab,' + c + ' 88%,black)';
+  }
   function cardsOff() { try { return localStorage.getItem('dnui-page-motion') === 'off'; } catch (_) { return false; } }
   function signal(el, name) {
     var e;
@@ -520,12 +526,14 @@
       function done() {
         root.removeAttribute('data-dnui-vt');
         root.removeAttribute('data-dnui-back');
+        root.style.removeProperty('--dnui-cards-field');
         if (moving) { moving = false; still(false); }
       }
       var moving = false;
       if (style !== 'none' && document.startViewTransition && !reduced()) {
         moving = true;
         root.setAttribute('data-dnui-vt', style);
+        if (style === 'cards') root.style.setProperty('--dnui-cards-field', cardField());
         // The frame holds still, so it's pictured once, already showing
         // where it's going (WebKit draws only that first picture of it).
         markCurrent();
@@ -600,6 +608,8 @@
   window.addEventListener('popstate', function (e) {
     var state = e.state;
     if (!state || !state.dnuiPage) return;
+    // Back to the page that's showing (from a photo opened full screen).
+    if ((state.n || 0) === step && path(location) === shown) return;
     var back = (state.n || 0) < step;
     step = state.n || 0;
     go(new URL(location.href), false, state.y || 0, back);
