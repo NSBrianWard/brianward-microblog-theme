@@ -3,7 +3,7 @@
   window.__dnuiSiteSearch = true;
   var me = document.currentScript, base = me && me.src ? me.src : null;
   var SEL = '[data-dnui-site-search]', LIMIT = 50;
-  var items = null, cats = [], loading = null, dlg, input, list, status, chips, active = -1, shown = [], before = null, followed = false;
+  var items = null, cats = [], loading = null, dlg, input, list, status, chips, active = -1, shown = [], before = null, followed = false, held = 0;
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   // Lower case without accents, the same length as what it folds.
   function fold(s) { return (s || '').toLowerCase().replace(/[^\u0000-\u007f]/g, function (c) { return c.normalize ? c.normalize('NFD')[0] : c; }); }
@@ -168,33 +168,40 @@
       if (e.target.closest && e.target.closest('a[href]')) { followed = true; shut(); }
     });
     // On a phone: scrolling the results puts the keyboard away (so they
-    // have the screen), and a drag anywhere else in the panel doesn't
-    // scroll the page behind it.
+    // have the screen). The CSS keeps a drag anywhere else in the panel
+    // from scrolling the page behind it (touch-action), with no blocking
+    // touchmove listener: one made iOS Safari hand the results' scroll a
+    // few pixels at a time, so the page seemed to take it instead.
     body.addEventListener('touchmove', function () { if (document.activeElement === input) input.blur(); }, { passive: true });
-    dlg.addEventListener('touchmove', function (e) {
-      if (!(body.contains(e.target) && body.scrollHeight > body.clientHeight)) e.preventDefault();
-    }, { passive: false });
-    dlg.addEventListener('close', function () {
-      document.documentElement.classList.remove('dnui-search-open');
-      if (window.visualViewport) visualViewport.removeEventListener('resize', fit);
-      // Back to the button, unless a result took the visitor elsewhere.
-      if (!followed && before && before.focus && document.contains(before)) before.focus({ preventScroll: true });
-      followed = false;
-    });
+    dlg.addEventListener('close', closed);
     document.body.appendChild(dlg);
+  }
+  // Once, whichever way the panel went: by shut() or by the dialog itself.
+  function closed() {
+    if (!document.documentElement.classList.contains('dnui-search-open')) return;
+    document.documentElement.classList.remove('dnui-search-open');
+    if (window.visualViewport) visualViewport.removeEventListener('resize', fit);
+    removeEventListener('scroll', hold);
+    // Back to the button, unless a result took the visitor elsewhere.
+    if (!followed && before && before.focus && document.contains(before)) before.focus({ preventScroll: true });
+    followed = false;
   }
   // The panel fits what the keyboard leaves of the screen, so the last
   // results aren't under it with nothing to scroll.
   function fit() {
     if (dlg && window.visualViewport) dlg.style.setProperty('--dnui-search-room', Math.round(visualViewport.height) + 'px');
   }
-  function shut() { if (dlg && dlg.open) { if (dlg.close) dlg.close(); else { dlg.removeAttribute('open'); dlg.dispatchEvent(new Event('close')); } } }
+  // iOS can still hand a little of a fling on the results to the page,
+  // most of all as the keyboard goes: whatever moves it is put back.
+  function hold() { if (window.scrollY !== held) window.scrollTo({ top: held, left: 0, behavior: 'instant' }); }
+  function shut() { if (dlg && dlg.open) { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); closed(); } }
   function open(b) {
     if (!dlg || !dlg.isConnected) build();
     if (dlg.open) { input.focus(); return; }
     before = document.activeElement;
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
     document.documentElement.classList.add('dnui-search-open');
+    held = window.scrollY; addEventListener('scroll', hold, { passive: true });
     if (window.visualViewport) { visualViewport.addEventListener('resize', fit); fit(); }
     input.focus(); input.select();
     render();
