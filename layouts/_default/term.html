@@ -14,7 +14,7 @@
                         {{ $dnuiPages2 := where $.Pages "Type" "post" }}
                         {{ range $dnuiI2, $dnuiP2 := $dnuiPages2 }}
                         <li class="h-entry" data-dnui-reveal="up" data-dnui-row=""><a class="u-url" href="{{ $dnuiP2.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP2.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP2.Date.Format "Jan 2, 2006") }}</time></span></a>
-                            <div class="e-content" data-dnui-video-links="" data-dnui-lightbox="">
+                            <div class="e-content" data-dnui-video-links="" data-dnui-lightbox="" data-dnui-link-cards="">
                               {{ if $dnuiP2.Title }}
                               <h1 class="p-name">{{ $dnuiP2.Title }}</h1>
                               {{ end }}{{ $dnuiP2.Content }}
@@ -40,5 +40,6 @@
         <script src="/dnui/interactions.js"></script>
         <script src="/dnui/lite-video.js"></script>
         <script src="/dnui/video-links.js"></script>
+        <script src="/dnui/link-cards.js"></script>
         <script src="/dnui/galleries.js"></script>
 {{ end }}

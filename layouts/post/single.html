@@ -15,7 +15,7 @@
                         {{ end }}
                         <p class="post-meta"><time class="dt-published" datetime="{{ ($.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($.Date.Format "Jan 2, 2006") }}</time></p>
                     </header>
-                    <article class="post-content e-content" data-dnui-video-links="" data-dnui-lightbox="">
+                    <article class="post-content e-content" data-dnui-video-links="" data-dnui-lightbox="" data-dnui-link-cards="">
                         {{ $.Content }}
                         {{ if (index $.Params "youtube") }}
                         <figure class="dnui-figure">
@@ -45,5 +45,6 @@
 });</script>
         <script src="/dnui/lite-video.js"></script>
         <script src="/dnui/video-links.js"></script>
+        <script src="/dnui/link-cards.js"></script>
         <script src="/dnui/galleries.js"></script>
 {{ end }}{{ end }}

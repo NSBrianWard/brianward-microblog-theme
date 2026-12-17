@@ -89,6 +89,7 @@ static/dnui/data-views.js
 static/dnui/effects.js
 static/dnui/galleries.js
 static/dnui/interactions.js
+static/dnui/link-cards.js
 static/dnui/lite-video.js
 static/dnui/navigate.js
 static/dnui/page-states.js
