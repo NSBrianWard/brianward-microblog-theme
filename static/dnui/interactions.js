@@ -27,7 +27,34 @@
       b.setAttribute('aria-expanded', shown ? 'true' : 'false');
     });
   }
+  // Classes toggled on by an element marked data-dnui-dismiss (a menu):
+  // they come off when the visitor taps elsewhere, follows a link in the
+  // target, or presses Esc.
+  var opened = [];
+  function dismiss(o, refocus) {
+    o.target.classList.remove(o.cls);
+    o.el.setAttribute('aria-expanded', 'false');
+    if (refocus && o.el.focus) o.el.focus();
+  }
+  function stillOpen(o) { return o.target.classList.contains(o.cls); }
+  // pointerdown, not click: iOS doesn't send a click for a tap on something
+  // that isn't clickable.
+  document.addEventListener('pointerdown', function (e) {
+    opened = opened.filter(stillOpen).filter(function (o) {
+      if (o.target.contains(e.target) || o.el.contains(e.target)) return true;
+      dismiss(o); return false;
+    });
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !opened.some(stillOpen)) return;
+    opened.filter(stillOpen).forEach(function (o) { dismiss(o, true); });
+    opened = [];
+  });
   document.addEventListener('click', function (e) {
+    opened = opened.filter(stillOpen).filter(function (o) {
+      if (!(o.target.contains(e.target) && e.target.closest('a[href]')) || o.el.contains(e.target)) return true;
+      dismiss(o); return false;
+    });
     var el = e.target.closest ? e.target.closest('[data-dnui-do]') : null;
     if (!el) return;
     var target = targetOf(el);
@@ -43,7 +70,13 @@
       target.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
     } else if (action === 'open-dialog' && target.showModal) { if (!target.open) target.showModal(); }
     else if (action === 'close-dialog') { var d = target.closest ? target.closest('dialog') : null; if (d && d.open) d.close(); }
-    else if (action === 'toggle-class') target.classList.toggle(el.getAttribute('data-dnui-class') || 'is-active');
+    else if (action === 'toggle-class') {
+      var cls = el.getAttribute('data-dnui-class') || 'is-active', on = target.classList.toggle(cls);
+      if (el.hasAttribute('data-dnui-dismiss')) {
+        el.setAttribute('aria-expanded', on ? 'true' : 'false');
+        if (on) opened.push({ el: el, target: target, cls: cls });
+      }
+    }
     else if (action === 'page-class') document.body.classList.toggle(el.getAttribute('data-dnui-class') || 'is-active');
     else if (action === 'animate') play(target, el.getAttribute('data-dnui-effect') || 'pulse');
   });
