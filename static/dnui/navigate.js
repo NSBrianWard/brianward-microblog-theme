@@ -206,7 +206,7 @@
   // A page group's own router runs its pages.
   if (document.querySelector('.dnui-view[data-dnui-views]')) return;
   window.__dnuiNavigation = true;
-  var root = document.documentElement, cache = {}, order = [], loading = null, step = 0;
+  var root = document.documentElement, cache = {}, order = [], loading = null, step = 0, steering = 0;
   function each(list, fn) { Array.prototype.forEach.call(list, fn); }
   function bare(href) { var u = new URL(href, location.href); u.hash = ''; return u.href; }
   function reduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
@@ -251,6 +251,7 @@
   // Between them: the page scrolls (smoothly, to the section or the top,
   // or back to where it was), and only the address changes.
   function within(url, push, y) {
+    steer();
     var section = places()[path(url)];
     if (push) {
       save();
@@ -720,8 +721,9 @@
   // pictures still taking their room), so the place is kept for a moment
   // as it grows, until the visitor scrolls themselves.
   var letGo = function () {};
-  function hold(y) {
-    var until = Date.now() + 1500, mine = false;
+  function hold(y, ms) {
+    steer();
+    var until = Date.now() + (ms || 1500), mine = false;
     function moved() { mine = true; }
     letGo = moved;
     ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(function (k) { window.addEventListener(k, moved, { once: true, passive: true }); });
@@ -743,6 +745,7 @@
   // Opened at a section: kept there as the page above it takes its room,
   // until the visitor scrolls themselves.
   function holdAt(el) {
+    steer();
     var until = Date.now() + 1500, mine = false, kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
     function moved() { mine = true; }
     kinds.forEach(function (k) { window.addEventListener(k, moved, { once: true, passive: true }); });
@@ -759,8 +762,12 @@
     })();
   }
 
+  // (Keeping what else is there: a photo open full screen, say.)
   function save() {
-    try { history.replaceState({ dnuiPage: true, n: (history.state && history.state.n) || 0, y: window.scrollY }, ''); } catch (_) {}
+    var state = {};
+    for (var k in (history.state || {})) state[k] = history.state[k];
+    state.dnuiPage = true; state.n = state.n || 0; state.y = window.scrollY;
+    try { history.replaceState(state, ''); } catch (_) {}
   }
 
   function show(doc, next, url, push, y, back) {
@@ -853,6 +860,7 @@
           var to = later;
           later = null;
           letGo();
+          steer();
           if (to === 'top') window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
           else to.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
@@ -922,12 +930,15 @@
 
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   // A page opened at its second address starts at its section.
-  var opening = places()[path(location)];
-  if (opening && !location.hash && !(history.state && history.state.y)) {
+  var opening = places()[path(location)], was = history.state && history.state.dnuiPage ? history.state : null;
+  // Reloaded: where it was.
+  if (was && was.y && !location.hash) { window.scrollTo({ top: was.y, left: 0, behavior: 'instant' }); hold(was.y, 5000); }
+  else if (opening && !location.hash) {
     var start = document.getElementById(opening);
     if (start) { start.scrollIntoView({ behavior: 'instant', block: 'start' }); holdAt(start); }
   }
-  history.replaceState({ dnuiPage: true, n: 0, y: window.scrollY }, '', location.href);
+  step = (was && was.n) || 0;
+  history.replaceState({ dnuiPage: true, n: step, y: window.scrollY }, '', location.href);
   window.addEventListener('pagehide', save);
   // What the server sent for this page, to compare shared blocks with.
   (window.requestIdleCallback || function (fn) { setTimeout(fn, 1200); })(function () {
@@ -951,6 +962,43 @@
     step = state.n || 0;
     go(new URL(location.href), false, state.y || 0, back);
   });
+  // Scrolled from one of a page's addresses to another (from the landing
+  // down into the blog): the address follows, in place (each scroll isn't
+  // a step for Back), so a reload, a link shared or Back from a post comes
+  // to the part that was showing. Not while the router scrolls itself.
+  var ticking = false;
+  function steer() { steering = Date.now() + 2500; }
+  function letSteer() { steering = 0; }
+  ['wheel', 'touchstart', 'keydown'].forEach(function (k) { window.addEventListener(k, letSteer, { passive: true }); });
+  window.addEventListener('scrollend', function () { if (steering) setTimeout(letSteer, 50); });
+  function follow() {
+    ticking = false;
+    if (Date.now() < steering || loading || root.hasAttribute('data-dnui-vt') || stack) return;
+    var here = places(), keys = Object.keys(here);
+    if (keys.length < 2 || here[shown] === undefined) return;
+    var at = null, line = innerHeight / 3;
+    keys.forEach(function (k) {
+      var id = here[k], el = id ? document.getElementById(id) : null;
+      if (!id) { if (at === null) at = k; return; }
+      if (el && el.getBoundingClientRect().top - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0) <= line) at = k;
+    });
+    if (at === null || at === shown) return;
+    shown = at;
+    var state = {};
+    for (var k in (history.state || {})) state[k] = history.state[k];
+    state.dnuiPage = true; state.n = state.n || 0; state.y = window.scrollY;
+    try { history.replaceState(state, '', new URL(at, location.href).href); } catch (_) {}
+    markCurrent();
+  }
+  // Where it's scrolled to, kept as it settles (a browser may not say
+  // when the page goes), for a reload; not every frame (Safari limits it).
+  var settling = null;
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; setTimeout(follow, 60); }
+    clearTimeout(settling);
+    settling = setTimeout(function () { if (!root.hasAttribute('data-dnui-vt') && !loading) save(); }, 250);
+  }, { passive: true });
+
   // Pages are fetched as the pointer settles on their links.
   var saving = navigator.connection && navigator.connection.saveData, timer = null;
   function warm(e) {
