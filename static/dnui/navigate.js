@@ -408,7 +408,7 @@
     root.style.setProperty('--dnui-behind-filter', dark ? 'brightness(.62)' : 'brightness(.86)');
     root.style.setProperty('--dnui-stack-field', cardField() || 'color-mix(in oklab,Canvas 86%,CanvasText)');
     root.style.setProperty('--dnui-stack-shadow', cardGlow() || '0 -10px 40px -12px rgb(0 0 0/.3),0 -2px 10px rgb(0 0 0/.08)');
-    return { path: shown, places: Object.keys(places(old)), el: behind, top: top, settle: settle };
+    return { path: shown, places: Object.keys(places(old)), el: behind, top: top, y: y, settle: settle };
   }
   // The item's card starts a little below the list's, whether the header
   // above them is in the page's flow or fixed over it.
@@ -631,19 +631,25 @@
   ranAlready();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ranAlready);
   function runnable(s) { return !s.type || /^(text|application)\/javascript$|^module$/i.test(s.type); }
-  // A script already run with other parameters (Micro.blog's
-  // conversation.js) can't run again in the same page.
+  // One of the site's own scripts already run with other parameters
+  // can't run again in the same page. (Another site's, in the page's own
+  // part, is an embed for this page, as Micro.blog's conversation.js or a
+  // gist: it runs each time, see embed().)
   function clashes(doc, base) {
     var clash = false;
     each(doc.querySelectorAll('[data-dnui-main] script[src]'), function (s) {
       var u = new URL(s.getAttribute('src'), base), here = u.origin + u.pathname;
-      if (ran[u.href]) return;
+      if (ran[u.href] || u.origin !== new URL(base).origin) return;
       Object.keys(ran).forEach(function (k) {
         if (k.charAt(0) === 't' && k.charAt(1) === ' ') return;
         try { var o = new URL(k); if (o.origin + o.pathname === here) clash = true; } catch (_) {}
       });
     });
     return clash;
+  }
+  // Another site's script in the page's own part: an embed for this page.
+  function embed(s, key, base) {
+    return !!s.closest && !!s.closest('[data-dnui-main]') && new URL(key).origin !== new URL(base).origin;
   }
   function run(list, base) {
     return list.reduce(function (chain, s) {
@@ -653,7 +659,7 @@
         // own, to add at the end.
         var placed = document.documentElement.contains(s);
         var src = s.getAttribute('src'), key = src ? new URL(src, base).href : 't ' + s.textContent;
-        if (ran[key] && (src || !placed)) { if (placed) s.parentNode.removeChild(s); return; }
+        if (ran[key] && (src || !placed) && !embed(s, key, base)) { if (placed) s.parentNode.removeChild(s); return; }
         ran[key] = true;
         var n = document.createElement('script');
         each(s.attributes, function (a) { n.setAttribute(a.name, a.value); });
@@ -661,11 +667,19 @@
         if (!src) { n.textContent = s.textContent; put(); return; }
         n.src = key;
         n.async = false;
-        // Scripts written for a loading page write into it where they are.
-        var write = document.write, writeln = document.writeln;
+        // Scripts written for a loading page write into it where they are,
+        // all they wrote at once (an element opened in one write may close
+        // in another).
+        var write = document.write, writeln = document.writeln, wrote = '', over = false;
         return new Promise(function (done) {
-          var finish = function () { document.write = write; document.writeln = writeln; done(); };
-          document.write = function () { n.insertAdjacentHTML('beforebegin', Array.prototype.join.call(arguments, '')); };
+          var finish = function () {
+            if (over) return;
+            over = true;
+            document.write = write; document.writeln = writeln;
+            if (wrote && n.parentNode) n.parentNode.insertBefore(document.createRange().createContextualFragment(wrote), n);
+            done();
+          };
+          document.write = function () { wrote += Array.prototype.join.call(arguments, ''); };
           document.writeln = function () { document.write(Array.prototype.join.call(arguments, '') + '\n'); };
           n.onload = n.onerror = finish;
           setTimeout(finish, 8000);
@@ -696,9 +710,11 @@
   // Back to where a page was read: it may not be that long yet (its
   // pictures still taking their room), so the place is kept for a moment
   // as it grows, until the visitor scrolls themselves.
+  var letGo = function () {};
   function hold(y) {
     var until = Date.now() + 1500, mine = false;
     function moved() { mine = true; }
+    letGo = moved;
     ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(function (k) { window.addEventListener(k, moved, { once: true, passive: true }); });
     (function again() {
       if (mine || Date.now() > until) {
@@ -756,6 +772,11 @@
         else back = along(url, back, stack ? stack.path : shown);
       }
     }
+    // A link back to the list behind (not Back): the list comes forward
+    // just as it waited, then scrolls to where the link goes (the top of
+    // the page, or its section). Another part of it coming forward
+    // instead would flash in over the copy.
+    var returning = plan === 'unstack' && push && stack && document.startViewTransition && !reduced() ? stack.y : 0, later = null;
     var styles = addStyles(doc, url.href);
     var hrefs = doc.querySelectorAll('script');
     return styles.ready.then(function () {
@@ -774,6 +795,12 @@
         added = applyShared(doc, next);
         if (moving) still(true);
         var built = plan === 'stack' ? stackUp(leaving) : null;
+        // The list coming forward again shows what it had shown: its
+        // entrances don't play a second time.
+        if (plan === 'unstack' && stack) {
+          var was = (stack.el.shadowRoot || stack.el).querySelectorAll('[data-dnui-reveal]'), now = fresh.querySelectorAll('[data-dnui-reveal]');
+          if (was.length === now.length) each(now, function (el, i) { if (was[i].classList.contains('dnui-in')) el.classList.add('dnui-in'); });
+        }
         main.parentNode.replaceChild(fresh, main);
         main = fresh;
         if (built) {
@@ -793,6 +820,7 @@
         var spot = id ? document.getElementById(id) : null;
         var opens = places(fresh)[path(url)];
         if (!spot && !y && opens) spot = document.getElementById(opens);
+        if (returning) { later = spot || 'top'; spot = null; y = returning; }
         // At once, not smoothly (a site's scroll-behavior: smooth would
         // show the new page scrolling up from where the old one was).
         var smooth = root.style.scrollBehavior;
@@ -808,6 +836,13 @@
         root.removeAttribute('data-dnui-back');
         root.style.removeProperty('--dnui-cards-field'); root.style.removeProperty('--dnui-cards-shadow');
         if (moving) { moving = false; still(false); }
+        if (later) {
+          var to = later;
+          later = null;
+          letGo();
+          if (to === 'top') window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+          else to.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
       }
       var moving = false;
       if (style !== 'none' && document.startViewTransition && !reduced()) {

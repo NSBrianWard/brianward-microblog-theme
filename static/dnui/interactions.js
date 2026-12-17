@@ -132,6 +132,8 @@
     Array.prototype.forEach.call(all, function (el) {
       if (el.__dnuiReady) return;
       el.__dnuiReady = true;
+      // Already shown (a page brought back as it was).
+      if (el.classList.contains('dnui-in')) return;
       if (!attention[el.getAttribute('data-dnui-reveal')]) el.classList.add('dnui-waiting');
       seen.observe(el);
     });
