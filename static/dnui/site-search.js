@@ -3,7 +3,7 @@
   window.__dnuiSiteSearch = true;
   var me = document.currentScript, base = me && me.src ? me.src : null;
   var SEL = '[data-dnui-site-search]', LIMIT = 50;
-  var items = null, cats = [], loading = null, dlg, input, list, status, chips, active = -1, shown = [], before = null, followed = false, held = 0;
+  var items = null, cats = [], loading = null, dlg, input, list, status, chips, active = -1, shown = [], before = null, followed = false, held = 0, pinned = null;
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   // Lower case without accents, the same length as what it folds.
   function fold(s) { return (s || '').toLowerCase().replace(/[^\u0000-\u007f]/g, function (c) { return c.normalize ? c.normalize('NFD')[0] : c; }); }
@@ -181,7 +181,7 @@
     if (!document.documentElement.classList.contains('dnui-search-open')) return;
     document.documentElement.classList.remove('dnui-search-open');
     if (window.visualViewport) visualViewport.removeEventListener('resize', fit);
-    removeEventListener('scroll', hold);
+    unpin();
     // Back to the button, unless a result took the visitor elsewhere.
     if (!followed && before && before.focus && document.contains(before)) before.focus({ preventScroll: true });
     followed = false;
@@ -191,9 +191,30 @@
   function fit() {
     if (dlg && window.visualViewport) dlg.style.setProperty('--dnui-search-room', Math.round(visualViewport.height) + 'px');
   }
-  // iOS can still hand a little of a fling on the results to the page,
-  // most of all as the keyboard goes: whatever moves it is put back.
-  function hold() { if (window.scrollY !== held) window.scrollTo({ top: held, left: 0, behavior: 'instant' }); }
+  // The page is pinned where it is while the panel is open: fixed in
+  // place, so there's nothing to scroll (iOS otherwise hands part of a
+  // fling on the results to it, most of all as the keyboard goes). Its
+  // colour is held too: a scroll-driven background has no scroll now.
+  function pin() {
+    var s = document.body.style;
+    held = window.scrollY;
+    pinned = [s.position, s.top, s.left, s.right, s.backgroundColor];
+    var colour = getComputedStyle(document.body).backgroundColor;
+    // Measured, not assumed: margins that met the body's stop meeting it.
+    var mark = document.body.firstElementChild, was = mark ? mark.getBoundingClientRect().top : 0;
+    s.position = 'fixed'; s.top = -held + 'px'; s.left = '0'; s.right = '0'; s.backgroundColor = colour;
+    if (mark) s.top = (-held + was - mark.getBoundingClientRect().top) + 'px';
+  }
+  function unpin() {
+    if (!pinned) return;
+    var s = document.body.style;
+    s.position = pinned[0]; s.top = pinned[1]; s.left = pinned[2]; s.right = pinned[3]; s.backgroundColor = pinned[4];
+    pinned = null;
+    var root = document.documentElement.style, behavior = root.scrollBehavior;
+    root.scrollBehavior = 'auto';
+    window.scrollTo({ top: held, left: 0, behavior: 'instant' });
+    root.scrollBehavior = behavior;
+  }
   function shut() { if (dlg && dlg.open) { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); closed(); } }
   function open(b) {
     if (!dlg || !dlg.isConnected) build();
@@ -201,7 +222,7 @@
     before = document.activeElement;
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
     document.documentElement.classList.add('dnui-search-open');
-    held = window.scrollY; addEventListener('scroll', hold, { passive: true });
+    pin();
     if (window.visualViewport) { visualViewport.addEventListener('resize', fit); fit(); }
     input.focus(); input.select();
     render();
