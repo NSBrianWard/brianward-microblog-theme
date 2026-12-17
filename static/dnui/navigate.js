@@ -231,6 +231,39 @@
   // A section's lists: the page a link in the site's navigation goes to,
   // and its numbered pages after it (page/2/). Anything else (a post) is
   // an item, opened from wherever the visitor was.
+  // A page with two addresses (a landing with the blog below it, also at
+  // /blog/) says so in a template of links: each address, and the section
+  // it opens at.
+  function places(el) {
+    var t = (el || main).querySelector('template[data-dnui-places]'), out = {};
+    if (!t || !t.content) return out;
+    each(t.content.querySelectorAll('a[href]'), function (a) {
+      var u = new URL(a.getAttribute('href'), location.href);
+      out[path(u)] = u.hash ? decodeURIComponent(u.hash.slice(1)) : '';
+    });
+    return out;
+  }
+  // One page's addresses count as one place.
+  function same(p) {
+    var here = places(), keys = Object.keys(here);
+    return keys.length && keys.indexOf(p) >= 0 ? keys[0] : p;
+  }
+  // Between them: the page scrolls (smoothly, to the section or the top,
+  // or back to where it was), and only the address changes.
+  function within(url, push, y) {
+    var section = places()[path(url)];
+    if (push) {
+      save();
+      history.pushState({ dnuiPage: true, n: ++step, y: 0 }, '', url.href);
+    }
+    shown = path(url);
+    markCurrent();
+    var spot = url.hash ? document.getElementById(decodeURIComponent(url.hash.slice(1))) : section ? document.getElementById(section) : null;
+    var how = reduced() ? 'auto' : 'smooth';
+    if (!push && y !== undefined) window.scrollTo({ top: y, left: 0, behavior: how });
+    else if (spot) spot.scrollIntoView({ behavior: how, block: 'start' });
+    else window.scrollTo({ top: 0, left: 0, behavior: how });
+  }
   function listOf(p) {
     var found = null;
     each(document.querySelectorAll('[data-dnui-shared] a[href]'), function (a) {
@@ -238,7 +271,7 @@
       if (found || u.origin !== location.origin) return;
       if (p === s || (p.indexOf(s) === 0 && s.charAt(s.length - 1) === '/' && /^page\/\d+\/?$/.test(p.slice(s.length)))) found = s;
     });
-    return found;
+    return found && same(found);
   }
   // An item opened from a list stands in front of it, as a stack of
   // cards: the list drawn back behind (as it was, where it was) while the
@@ -375,7 +408,7 @@
     root.style.setProperty('--dnui-behind-filter', dark ? 'brightness(.62)' : 'brightness(.86)');
     root.style.setProperty('--dnui-stack-field', cardField() || 'color-mix(in oklab,Canvas 86%,CanvasText)');
     root.style.setProperty('--dnui-stack-shadow', cardGlow() || '0 -10px 40px -12px rgb(0 0 0/.3),0 -2px 10px rgb(0 0 0/.08)');
-    return { path: shown, el: behind, top: top, settle: settle };
+    return { path: shown, places: Object.keys(places(old)), el: behind, top: top, settle: settle };
   }
   // The item's card starts a little below the list's, whether the header
   // above them is in the page's flow or fixed over it.
@@ -682,6 +715,25 @@
     })();
   }
 
+  // Opened at a section: kept there as the page above it takes its room,
+  // until the visitor scrolls themselves.
+  function holdAt(el) {
+    var until = Date.now() + 1500, mine = false, kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    function moved() { mine = true; }
+    kinds.forEach(function (k) { window.addEventListener(k, moved, { once: true, passive: true }); });
+    (function again() {
+      if (mine || Date.now() > until) { kinds.forEach(function (k) { window.removeEventListener(k, moved); }); return; }
+      var off = Math.round(el.getBoundingClientRect().top - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0));
+      if (Math.abs(off) > 1) {
+        var smooth = root.style.scrollBehavior;
+        root.style.scrollBehavior = 'auto';
+        window.scrollBy({ top: off, left: 0, behavior: 'instant' });
+        root.style.scrollBehavior = smooth;
+      }
+      requestAnimationFrame(again);
+    })();
+  }
+
   function save() {
     try { history.replaceState({ dnuiPage: true, n: (history.state && history.state.n) || 0, y: window.scrollY }, ''); } catch (_) {}
   }
@@ -698,7 +750,7 @@
         // An item from a list: stacked in front of it.
         else if (fromList && !toList) plan = style = 'stack';
         // Back to the list behind: the item goes, the list comes forward.
-        else if (stack && to === stack.path) plan = style = 'unstack';
+        else if (stack && (to === stack.path || stack.places.indexOf(to) >= 0)) plan = style = 'unstack';
         // An item from an item: the front card changes, the stack stays.
         else if (stack && !toList) plan = style = 'restack';
         else back = along(url, back, stack ? stack.path : shown);
@@ -739,6 +791,8 @@
         markCurrent();
         var id = url.hash ? decodeURIComponent(url.hash.slice(1)) : '';
         var spot = id ? document.getElementById(id) : null;
+        var opens = places(fresh)[path(url)];
+        if (!spot && !y && opens) spot = document.getElementById(opens);
         // At once, not smoothly (a site's scroll-behavior: smooth would
         // show the new page scrolling up from where the old one was).
         var smooth = root.style.scrollBehavior;
@@ -747,6 +801,7 @@
         else window.scrollTo({ top: y || 0, left: 0, behavior: 'instant' });
         root.style.scrollBehavior = smooth;
         if (!spot && y) hold(y);
+        else if (spot && opens && !id) holdAt(spot);
       }
       function done() {
         root.removeAttribute('data-dnui-vt');
@@ -796,6 +851,9 @@
   }
 
   function go(url, push, y, back) {
+    // (Only from one of them: the blog's page 2 has the marker too.)
+    var here = places();
+    if (here[path(url)] !== undefined && here[shown] !== undefined) { loading = null; root.removeAttribute('aria-busy'); within(url, push, y); return; }
     var token = loading = {};
     root.setAttribute('aria-busy', 'true');
     get(url.href).then(function (page) {
@@ -815,6 +873,12 @@
   }
 
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  // A page opened at its second address starts at its section.
+  var opening = places()[path(location)];
+  if (opening && !location.hash && !(history.state && history.state.y)) {
+    var start = document.getElementById(opening);
+    if (start) { start.scrollIntoView({ behavior: 'instant', block: 'start' }); holdAt(start); }
+  }
   history.replaceState({ dnuiPage: true, n: 0, y: window.scrollY }, '', location.href);
   window.addEventListener('pagehide', save);
   // What the server sent for this page, to compare shared blocks with.
