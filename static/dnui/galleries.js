@@ -18,6 +18,21 @@
     b.type = 'button'; b.className = 'dnui-gallery-ui ' + className; b.setAttribute('aria-label', label); b.textContent = text;
     return b;
   }
+  // The full-screen viewer's controls are drawn, not characters.
+  var line = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  var solid = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">';
+  var icons = {
+    close: line + '<path d="M6 6l12 12M18 6L6 18"/></svg>',
+    prev: line + '<path d="M15 5l-7 7 7 7"/></svg>',
+    next: line + '<path d="M9 5l7 7-7 7"/></svg>',
+    play: solid + '<path d="M8 5.6v12.8a1 1 0 0 0 1.53.85l10.1-6.4a1 1 0 0 0 0-1.7L9.53 4.75A1 1 0 0 0 8 5.6z"/></svg>',
+    pause: solid + '<rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>'
+  };
+  function iconButton(className, label, icon) {
+    var b = button(className, label, '');
+    b.innerHTML = icons[icon];
+    return b;
+  }
 
   // One photo giving way to the next, as Keynote's transitions do.
   function move(from, to, kind, direction, seconds) {
@@ -116,22 +131,29 @@
       stage.appendChild(f);
       return f;
     });
-    var close = button('dnui-viewer-close', 'Close', '✕');
-    var prev = button('dnui-gallery-arrow dnui-prev', 'Previous photo', '‹');
-    var next = button('dnui-gallery-arrow dnui-next', 'Next photo', '›');
-    stage.appendChild(prev); stage.appendChild(next);
+    // Close at the top; previous, play and next together at the bottom,
+    // clear of the photo, the same on a phone as on a desktop.
+    var close = iconButton('dnui-viewer-close', 'Close', 'close');
+    var prev = iconButton('dnui-viewer-prev', 'Previous photo', 'prev');
+    var next = iconButton('dnui-viewer-next', 'Next photo', 'next');
+    var play = iconButton('dnui-viewer-play', 'Play', 'play');
     var bar = document.createElement('div'); bar.className = 'dnui-viewer-bar';
-    var play = button('', 'Play', '▶ Play');
-    var count = document.createElement('span');
+    var count = document.createElement('span'); count.className = 'dnui-viewer-count';
     var caption = document.createElement('span'); caption.className = 'dnui-viewer-caption';
-    bar.appendChild(play); bar.appendChild(count); bar.appendChild(caption);
+    var controls = document.createElement('div'); controls.className = 'dnui-viewer-controls';
+    controls.appendChild(prev); controls.appendChild(play); controls.appendChild(next);
+    bar.appendChild(count); bar.appendChild(caption); bar.appendChild(controls);
+    if (slides.length < 2) controls.style.visibility = 'hidden';
     viewer.appendChild(stage); viewer.appendChild(bar); viewer.appendChild(close);
     document.body.appendChild(viewer);
+    // The page goes black behind it too: Safari colours the strips under
+    // its bars from the page, and the page behind doesn't scroll.
+    document.documentElement.classList.add('dnui-viewing');
     var before = document.activeElement;
     var p = player(g, function () { return slides; }, function (n) {
       count.textContent = (n + 1) + ' / ' + slides.length;
       caption.textContent = captionOf(items[n]);
-      play.textContent = p.playing ? '❚❚ Pause' : '▶ Play';
+      play.innerHTML = icons[p.playing ? 'pause' : 'play'];
       play.setAttribute('aria-label', p.playing ? 'Pause' : 'Play');
     });
     function shut() {
@@ -139,7 +161,8 @@
       document.removeEventListener('keydown', keys, true);
       if (document.fullscreenElement === viewer && document.exitFullscreen) document.exitFullscreen().catch(function () {});
       viewer.remove();
-      if (before && before.focus) before.focus();
+      document.documentElement.classList.remove('dnui-viewing');
+      if (before && before.focus) before.focus({ preventScroll: true });
     }
     function keys(e) {
       if (e.key === 'Escape') { e.preventDefault(); shut(); }
@@ -161,7 +184,10 @@
     });
     p.go(start, 1);
     p.play(playing);
-    close.focus();
+    // The viewer takes focus (Tab reaches its controls), so opening it with
+    // a click or a tap shows no focus ring on a button.
+    viewer.tabIndex = -1;
+    viewer.focus({ preventScroll: true });
     if (playing && viewer.requestFullscreen) viewer.requestFullscreen().catch(function () {});
     viewer.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && !viewer.isConnected) shut(); });
   }
