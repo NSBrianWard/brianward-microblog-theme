@@ -4,9 +4,11 @@
   var root = document.documentElement, last = window.scrollY || 0, waiting = false;
   function each(list, fn) { Array.prototype.forEach.call(list, fn); }
   function bare(u) { return u.split('#')[0]; }
-  // A link to a section of this page, and the section.
+  // A link to a section of this page, and the section. Page 2 and after
+  // of a list (/page/2/) count as the list's page, so its link still lights.
   function sectionOf(a) {
-    if (!a.hash || bare(a.href) !== bare(location.href)) return null;
+    var here = bare(location.href);
+    if (!a.hash || (bare(a.href) !== here && bare(a.href) !== here.replace(/page\/\d+\/?$/, ''))) return null;
     var t = document.getElementById(decodeURIComponent(a.hash.slice(1)));
     return t && t.getClientRects().length ? t : null;
   }

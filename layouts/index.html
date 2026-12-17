@@ -83,7 +83,7 @@
             <p class="profile-credit"><span>Content And Design © 2026 Brian Ward. All Rights Reserved. <br class="break-lt-1440" />Photo © <a href="https://www.spizphoto.com" target="_blank">Spiz Photography</a>. Used With Permission. <a href="/colophon/">⌘</a></span></p>
         </section>
         <div id="posts" class="page-content">
-            <h2 class="section-title">Latest</h2>
+            <h2 class="section-title">Blog</h2>
             <div class="wrapper">
                 <div class="home h-feed">
                     <ul class="post-list">
@@ -106,11 +106,11 @@
                     {{ if gt $dnuiPaginator1.TotalPages 1 }}
                     <nav class="dnui-pagination" aria-label="Pages">
                         {{ if $dnuiPaginator1.HasPrev }}
-                        <a class="dnui-pagination-previous" href="{{ $dnuiPaginator1.Prev.URL }}" rel="prev">Previous</a>
+                        <a class="dnui-pagination-previous" href="{{ $dnuiPaginator1.Prev.URL }}" rel="prev">Newer</a>
                         {{ end }}
                         <span class="dnui-pagination-status">Page {{ $dnuiPaginator1.PageNumber }} of {{ $dnuiPaginator1.TotalPages }}</span>
                         {{ if $dnuiPaginator1.HasNext }}
-                        <a class="dnui-pagination-next" href="{{ $dnuiPaginator1.Next.URL }}" rel="next">Next</a>
+                        <a class="dnui-pagination-next" href="{{ $dnuiPaginator1.Next.URL }}" rel="next">Older</a>
                         {{ end }}
                     </nav>
                     {{ end }}
