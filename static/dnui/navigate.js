@@ -216,7 +216,7 @@
   // goes by history (Back comes from the left).
   function path(u) { return u.pathname.replace(/index\.html?$/i, ''); }
   var shown = path(location);
-  function along(url, back) {
+  function along(url, back, from) {
     var at = {}, n = 0;
     each(document.querySelectorAll('[data-dnui-shared] a[href]'), function (a) {
       var u = new URL(a.href, location.href);
@@ -224,9 +224,91 @@
       var p = path(u);
       if (!(p in at)) at[p] = n++;
     });
-    var from = at[shown], to = at[path(url)];
+    from = at[from || shown]; var to = at[path(url)];
     if (from === undefined || to === undefined || from === to) return back;
     return to < from;
+  }
+  // A section's lists: the page a link in the site's navigation goes to,
+  // and its numbered pages after it (page/2/). Anything else (a post) is
+  // an item, opened from wherever the visitor was.
+  function listOf(p) {
+    var found = null;
+    each(document.querySelectorAll('[data-dnui-shared] a[href]'), function (a) {
+      var u = new URL(a.href, location.href), s = path(u);
+      if (found || u.origin !== location.origin) return;
+      if (p === s || (p.indexOf(s) === 0 && s.charAt(s.length - 1) === '/' && /^page\/\d+\/?$/.test(p.slice(s.length)))) found = s;
+    });
+    return found;
+  }
+  // An item opened from a list stands in front of it, as a stack of
+  // cards: the list drawn back behind (as it was, where it was) while the
+  // item is read. Back, or the list's own link, puts it away again. An
+  // item opened at its own address has nothing behind it.
+  var stack = null;
+  function pageColour() {
+    var none = /^(transparent|rgba\(0, 0, 0, 0\))$/, c = getComputedStyle(document.body).backgroundColor;
+    if (none.test(c)) c = getComputedStyle(root).backgroundColor;
+    return none.test(c) ? '' : c;
+  }
+  function stackUp(old) {
+    var top = 10;
+    each(document.querySelectorAll('[data-dnui-shared]'), function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.top <= 1 && r.bottom > 0 && r.bottom < innerHeight / 3) top = Math.max(top, Math.round(r.bottom) + 10);
+    });
+    // Where it was: its top on the page, and how far down it was read.
+    var y = window.scrollY, first = old.firstElementChild, at = first ? Math.round(first.getBoundingClientRect().top + y) : 0;
+    var copy = old.cloneNode(true);
+    copy.removeAttribute('data-dnui-main');
+    copy.removeAttribute('data-dnui-tint');
+    each(copy.querySelectorAll('[id]'), function (el) { el.removeAttribute('id'); });
+    each(copy.querySelectorAll('script, iframe, video, audio, object, embed'), function (el) { el.remove(); });
+    var behind = document.createElement('div');
+    behind.className = 'dnui-behind';
+    behind.setAttribute('aria-hidden', 'true');
+    behind.inert = true;
+    // In a shadow of its own, with the site's styles: the page's own rules
+    // can't see it (one that asks whether the page has a landing, say).
+    var inside = behind.attachShadow ? behind.attachShadow({ mode: 'open' }) : behind;
+    function settle() { behind.scrollTop = y; }
+    each(document.querySelectorAll('link[rel~="stylesheet"], style'), function (sheet) {
+      if (inside === behind) return;
+      var c = sheet.cloneNode(true);
+      if (c.tagName === 'LINK') c.addEventListener('load', settle);
+      inside.appendChild(c);
+    });
+    var own = document.createElement('style');
+    own.textContent = '.dnui-behind-page{padding-top:' + at + 'px}.dnui-behind-page>div{display:block}';
+    inside.appendChild(own);
+    var page = document.createElement('div');
+    page.className = 'dnui-behind-page';
+    page.appendChild(copy);
+    inside.appendChild(page);
+    var dark = cardGlow() !== '';
+    // The list keeps the colour it had; the item, a fresh page, takes the
+    // site's own background (a scroll-driven one has moved on by now).
+    var own = getComputedStyle(root).getPropertyValue('--color-bg').trim();
+    root.style.setProperty('--dnui-behind-bg', pageColour() || 'Canvas');
+    root.style.setProperty('--dnui-page', own || pageColour() || 'Canvas');
+    root.style.setProperty('--dnui-behind-top', top + 'px');
+    root.style.setProperty('--dnui-behind-filter', dark ? 'brightness(.62)' : 'brightness(.86)');
+    root.style.setProperty('--dnui-stack-field', cardField() || 'color-mix(in oklab,Canvas 86%,CanvasText)');
+    root.style.setProperty('--dnui-stack-shadow', cardGlow() || '0 -10px 40px -12px rgb(0 0 0/.3),0 -2px 10px rgb(0 0 0/.08)');
+    return { path: shown, el: behind, top: top, settle: settle };
+  }
+  // The item's card starts a little below the list's, whether the header
+  // above them is in the page's flow or fixed over it.
+  function placeFront() {
+    root.style.setProperty('--dnui-front-gap', '0px');
+    var first = main.getBoundingClientRect().top + window.scrollY;
+    root.style.setProperty('--dnui-front-gap', Math.max(0, Math.round(stack.top + 22 - first)) + 'px');
+  }
+  function unstack() {
+    if (!stack) return;
+    stack.el.remove();
+    stack = null;
+    root.classList.remove('dnui-stacked');
+    ['--dnui-page', '--dnui-behind-bg', '--dnui-front-gap', '--dnui-behind-top', '--dnui-behind-filter', '--dnui-stack-field', '--dnui-stack-shadow'].forEach(function (k) { root.style.removeProperty(k); });
   }
   // The field behind cards: a shade below the page's own colour.
   function cardField() {
@@ -234,11 +316,20 @@
     if (none.test(c)) c = getComputedStyle(document.documentElement).backgroundColor;
     return none.test(c) ? '' : 'color-mix(in oklab,' + c + ' 88%,black)';
   }
-  // On a dark page (by the same colour) cards glow faintly instead.
+  // On a dark page (by the same colour) cards glow faintly instead. The
+  // colour is read through a canvas: browsers give it in any space
+  // (oklab, display-p3), and the canvas hands back plain red, green, blue.
   function cardGlow() {
-    var c = getComputedStyle(document.body).backgroundColor, v = (c.match(/[\d.]+/g) || []).map(Number);
-    if (v.length < 3 || v[3] === 0) { c = getComputedStyle(document.documentElement).backgroundColor; v = (c.match(/[\d.]+/g) || []).map(Number); }
-    if (v.length < 3 || v[3] === 0) return '';
+    var none = /^(transparent|rgba\(0, 0, 0, 0\))$/, c = getComputedStyle(document.body).backgroundColor;
+    if (none.test(c)) c = getComputedStyle(document.documentElement).backgroundColor;
+    if (none.test(c)) return '';
+    var v;
+    try {
+      var x = document.createElement('canvas').getContext('2d');
+      x.canvas.width = x.canvas.height = 1;
+      x.fillStyle = c; x.fillRect(0, 0, 1, 1);
+      v = x.getImageData(0, 0, 1, 1).data;
+    } catch (_) { return ''; }
     return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] < 90 ? '0 0 0 1px rgb(255 255 255/.1),0 0 56px 6px color-mix(in oklab,var(--dnui-tint,#8a7cff) 42%,transparent),0 30px 70px -16px rgb(0 0 0/.55)' : '';
   }
   function cardsOff() { try { return localStorage.getItem('dnui-page-motion') === 'off'; } catch (_) { return false; } }
@@ -488,14 +579,49 @@
   notice.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap';
   document.body.appendChild(notice);
 
+  // Back to where a page was read: it may not be that long yet (its
+  // pictures still taking their room), so the place is kept for a moment
+  // as it grows, until the visitor scrolls themselves.
+  function hold(y) {
+    var until = Date.now() + 1500, mine = false;
+    function moved() { mine = true; }
+    ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(function (k) { window.addEventListener(k, moved, { once: true, passive: true }); });
+    (function again() {
+      if (mine || Date.now() > until) {
+        ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(function (k) { window.removeEventListener(k, moved); });
+        return;
+      }
+      if (Math.abs(window.scrollY - y) > 1) {
+        var smooth = root.style.scrollBehavior;
+        root.style.scrollBehavior = 'auto';
+        window.scrollTo({ top: y, left: 0, behavior: 'instant' });
+        root.style.scrollBehavior = smooth;
+      }
+      requestAnimationFrame(again);
+    })();
+  }
+
   function save() {
     try { history.replaceState({ dnuiPage: true, n: (history.state && history.state.n) || 0, y: window.scrollY }, ''); } catch (_) {}
   }
 
   function show(doc, next, url, push, y, back) {
     var style = next.getAttribute('data-dnui-main') || main.getAttribute('data-dnui-main') || 'none';
+    var plan = null;
     if (style === 'cards') {
-      if (cardsOff()) style = 'fade'; else back = along(url, back);
+      if (cardsOff()) style = 'fade';
+      else {
+        var to = path(url), fromList = listOf(shown), toList = listOf(to);
+        // Paging through a section: no transition, it's the same place.
+        if (fromList && fromList === toList) style = 'none';
+        // An item from a list: stacked in front of it.
+        else if (fromList && !toList) plan = style = 'stack';
+        // Back to the list behind: the item goes, the list comes forward.
+        else if (stack && to === stack.path) plan = style = 'unstack';
+        // An item from an item: the front card changes, the stack stays.
+        else if (stack && !toList) plan = style = 'restack';
+        else back = along(url, back, stack ? stack.path : shown);
+      }
     }
     var styles = addStyles(doc, url.href);
     var hrefs = doc.querySelectorAll('script');
@@ -510,11 +636,21 @@
         swapped = true;
         each(main.querySelectorAll('video, audio'), function (m) { try { m.pause(); } catch (_) {} });
         signal(main, 'dnui:viewhide');
+        var leaving = main;
         fresh = document.importNode(next, true);
         added = applyShared(doc, next);
         if (moving) still(true);
+        var built = plan === 'stack' ? stackUp(leaving) : null;
         main.parentNode.replaceChild(fresh, main);
         main = fresh;
+        if (built) {
+          unstack();
+          stack = built;
+          document.body.appendChild(stack.el);
+          stack.settle();
+          root.classList.add('dnui-stacked');
+          placeFront();
+        } else if (plan !== 'restack') unstack();
         shown = path(url);
         dropStyles(styles.wanted);
         applyHead(doc, url);
@@ -529,6 +665,7 @@
         if (spot) spot.scrollIntoView({ behavior: 'instant' });
         else window.scrollTo({ top: y || 0, left: 0, behavior: 'instant' });
         root.style.scrollBehavior = smooth;
+        if (!spot && y) hold(y);
       }
       function done() {
         root.removeAttribute('data-dnui-vt');
