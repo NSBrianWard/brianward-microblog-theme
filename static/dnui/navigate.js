@@ -326,7 +326,11 @@
   // Scripts: the runtimes and libraries run once; a page's own scripts run
   // when it comes in, in order, each after the one before has loaded.
   var ran = {};
-  each(document.scripts, function (s) { ran[s.src ? s.src : 't ' + s.textContent] = true; });
+  // The page's own, including those after this one (which aren't parsed
+  // yet as it runs): run again, a runtime would act twice on each click.
+  function ranAlready() { each(document.scripts, function (s) { ran[s.src ? s.src : 't ' + s.textContent] = true; }); }
+  ranAlready();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ranAlready);
   function runnable(s) { return !s.type || /^(text|application)\/javascript$|^module$/i.test(s.type); }
   // A script already run with other parameters (Micro.blog's
   // conversation.js) can't run again in the same page.
