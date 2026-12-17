@@ -234,6 +234,13 @@
     if (none.test(c)) c = getComputedStyle(document.documentElement).backgroundColor;
     return none.test(c) ? '' : 'color-mix(in oklab,' + c + ' 88%,black)';
   }
+  // On a dark page (by the same colour) cards glow faintly instead.
+  function cardGlow() {
+    var c = getComputedStyle(document.body).backgroundColor, v = (c.match(/[\d.]+/g) || []).map(Number);
+    if (v.length < 3 || v[3] === 0) { c = getComputedStyle(document.documentElement).backgroundColor; v = (c.match(/[\d.]+/g) || []).map(Number); }
+    if (v.length < 3 || v[3] === 0) return '';
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] < 90 ? '0 0 0 1px rgb(255 255 255/.1),0 0 56px 6px color-mix(in oklab,var(--dnui-tint,#8a7cff) 42%,transparent),0 30px 70px -16px rgb(0 0 0/.55)' : '';
+  }
   function cardsOff() { try { return localStorage.getItem('dnui-page-motion') === 'off'; } catch (_) { return false; } }
   function signal(el, name) {
     var e;
@@ -526,14 +533,14 @@
       function done() {
         root.removeAttribute('data-dnui-vt');
         root.removeAttribute('data-dnui-back');
-        root.style.removeProperty('--dnui-cards-field');
+        root.style.removeProperty('--dnui-cards-field'); root.style.removeProperty('--dnui-cards-shadow');
         if (moving) { moving = false; still(false); }
       }
       var moving = false;
       if (style !== 'none' && document.startViewTransition && !reduced()) {
         moving = true;
         root.setAttribute('data-dnui-vt', style);
-        if (style === 'cards') root.style.setProperty('--dnui-cards-field', cardField());
+        if (style === 'cards') { root.style.setProperty('--dnui-cards-field', cardField()); root.style.setProperty('--dnui-cards-shadow', cardGlow()); }
         // The frame holds still, so it's pictured once, already showing
         // where it's going (WebKit draws only that first picture of it).
         markCurrent();
