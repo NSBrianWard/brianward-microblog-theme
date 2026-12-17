@@ -22,6 +22,45 @@
   if (window.MutationObserver) new MutationObserver(function (changes) {
     changes.forEach(function (c) { Array.prototype.forEach.call(c.addedNodes, function (n) { if (n.nodeType === 1) scan(n); }); });
   }).observe(document.body, { childList: true, subtree: true });
+  // Read ahead: once the page has loaded and the browser is idle, the
+  // pictures waiting their turn (loading=lazy) are fetched in the
+  // background, a few at a time, in order, at low priority, into the
+  // browser's cache, so they're there when scrolled to (a copy fetches
+  // them: switching the picture itself to eager doesn't start it
+  // everywhere). Not for visitors saving data or on a slow connection.
+  var round = 0;
+  function frugal() {
+    var c = navigator.connection;
+    return !!(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || '')));
+  }
+  function readAhead() {
+    if (frugal()) return;
+    var mine = ++round, main = document.querySelector('[data-dnui-main]');
+    if (!main) return;
+    var waiting = Array.prototype.filter.call(main.querySelectorAll('img[loading=lazy]'), function (img) { return !img.complete; });
+    function next() {
+      if (mine !== round) return;
+      var img = waiting.shift();
+      if (!img) return;
+      if (!img.isConnected || img.complete) return next();
+      var copy = new Image(), settled = false;
+      var go = function () { if (!settled) { settled = true; next(); } };
+      copy.onload = copy.onerror = go;
+      setTimeout(go, 15000);
+      try { copy.fetchPriority = 'low'; } catch (_) {}
+      copy.decoding = 'async';
+      if (img.sizes) copy.sizes = img.sizes;
+      if (img.srcset) copy.srcset = img.srcset;
+      copy.src = img.currentSrc || img.src;
+    }
+    for (var i = 0; i < 3; i++) next();
+  }
+  function later() {
+    var go = function () { (window.requestIdleCallback || function (f) { setTimeout(f, 200); })(readAhead, { timeout: 3000 }); };
+    if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
+  }
+  later();
+  document.addEventListener('dnui:viewshow', function (e) { if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-dnui-main')) later(); });
 })();(function () {
   var root = document.documentElement, memo = {};
   function first() { return document.querySelector('[data-dnui-main][data-dnui-tint]'); }
@@ -423,8 +462,13 @@
         markCurrent();
         var id = url.hash ? decodeURIComponent(url.hash.slice(1)) : '';
         var spot = id ? document.getElementById(id) : null;
-        if (spot) spot.scrollIntoView();
-        else window.scrollTo(0, y || 0);
+        // At once, not smoothly (a site's scroll-behavior: smooth would
+        // show the new page scrolling up from where the old one was).
+        var smooth = root.style.scrollBehavior;
+        root.style.scrollBehavior = 'auto';
+        if (spot) spot.scrollIntoView({ behavior: 'instant' });
+        else window.scrollTo({ top: y || 0, left: 0, behavior: 'instant' });
+        root.style.scrollBehavior = smooth;
       }
       function done() {
         root.removeAttribute('data-dnui-vt');

@@ -14,7 +14,7 @@
                     {{ range $dnuiI5, $dnuiP5 := $dnuiPages5 }}
                     {{ range $dnuiJ6, $dnuiV6 := $dnuiP5.Params.photos }}
                     <figure data-dnui-reveal="zoom">
-                        <a href="{{ $dnuiP5.RelPermalink }}"><img src="{{ $dnuiV6 }}" alt="" loading="lazy" /></a>
+                        <a href="{{ $dnuiP5.RelPermalink }}"><img src="{{ (printf "https://cdn.micro.blog/photos/600x/%s" (urlquery $dnuiV6)) }}" alt="" loading="lazy" /></a>
                     </figure>
                     {{ end }}
                     {{ end }}
