@@ -25,8 +25,17 @@
     }
     o.colors = (o.colors || '').split(/\s+/).filter(Boolean).map(rgb);
     while (o.colors.length < 3) o.colors.push([1, 1, 1]);
+    // Colors for a dark page, if it has its own.
+    o.dark = (o['dark-colors'] || '').split(/\s+/).filter(Boolean).map(rgb);
+    while (o.dark.length && o.dark.length < 3) o.dark.push(o.colors[o.dark.length]);
     o.speed = num(o.speed, 1); o.scroll = num(o.scroll, 1); o.pointer = num(o.pointer, 0.3);
     return o;
+  }
+  // A dark page: the site's dark mode, or the device's when it has none.
+  var darkQuery = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
+  function isDark() {
+    var t = document.documentElement.getAttribute('data-theme');
+    return t ? t === 'dark' : !!(darkQuery && darkQuery.matches);
   }
   // A repeatable random sequence, so a scene looks the same each time.
   function random(seed) {
@@ -119,7 +128,7 @@
       else gl['uniform' + v.length + 'fv'](loc, new Float32Array(v));
     }
   }
-  function colors(o) { return { C0: o.colors[0], C1: o.colors[1], C2: o.colors[2] }; }
+  function colors(o) { var c = o.dark.length && isDark() ? o.dark : o.colors; return { C0: c[0], C1: c[1], C2: c[2] }; }
   function extend(a, b) { for (var k in b) a[k] = b[k]; return a; }
   var FULL = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   var FLAT_VS = 'attribute vec3 a;uniform mat4 V;void main(){gl_Position=V*vec4(a,1.);}';
