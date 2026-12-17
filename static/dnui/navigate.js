@@ -250,6 +250,44 @@
     if (none.test(c)) c = getComputedStyle(root).backgroundColor;
     return none.test(c) ? '' : c;
   }
+  // The site's styles for a copy in a shadow: each rule as written, but
+  // starting from the stand-ins where it started from html, :root or body.
+  // Sheets from another server (that can't be read) come as links.
+  var sheetText = null, sheetKey = '';
+  function sheetsFor() {
+    var frag = document.createDocumentFragment(), key = '', text = [];
+    function swap(sel) {
+      return sel.replace(/(^|[\s,>+~(])(html|:root)(?=$|[\s.:\[#>+~,)])/g, '$1.dnui-html')
+                .replace(/(^|[\s,>+~(])body(?=$|[\s.:\[#>+~,)])/g, '$1.dnui-body');
+    }
+    function write(rules) {
+      var out = '';
+      each(rules, function (r) {
+        if (r.selectorText !== undefined && r.style) {
+          out += swap(r.selectorText) + '{' + r.style.cssText + (r.cssRules && r.cssRules.length ? write(r.cssRules) : '') + '}';
+        } else if (r.cssRules && r.conditionText !== undefined) {
+          out += '@' + (r.constructor.name === 'CSSSupportsRule' ? 'supports ' : r.constructor.name === 'CSSContainerRule' ? 'container ' : 'media ') + r.conditionText + '{' + write(r.cssRules) + '}';
+        } else if (r.cssRules && r.constructor.name === 'CSSLayerBlockRule') {
+          out += '@layer ' + r.name + '{' + write(r.cssRules) + '}';
+        } else out += r.cssText;
+      });
+      return out;
+    }
+    each(document.styleSheets, function (sheet) {
+      var node = sheet.ownerNode;
+      if (!node || node.closest('.dnui-behind') || sheet.disabled) return;
+      var rules = null;
+      try { rules = sheet.cssRules; } catch (_) {}
+      if (!rules) { frag.appendChild(node.cloneNode(true)); return; }
+      key += (sheet.href || 'inline') + rules.length + ';';
+      text.push(sheet);
+    });
+    if (key !== sheetKey) { sheetKey = key; sheetText = text.map(function (sh) { return write(sh.cssRules); }).join('\n'); }
+    var style = document.createElement('style');
+    style.textContent = sheetText;
+    frag.appendChild(style);
+    return frag;
+  }
   function stackUp(old) {
     var top = 10;
     each(document.querySelectorAll('[data-dnui-shared]'), function (el) {
@@ -261,8 +299,35 @@
     var copy = old.cloneNode(true);
     copy.removeAttribute('data-dnui-main');
     copy.removeAttribute('data-dnui-tint');
+    // The copy takes the room the page did: each picture at the size it
+    // was drawn (a lazy one wouldn't load out of sight, and the copy
+    // would be too short to reach where the visitor was), and each player
+    // or embed a still box of its size.
+    var media = 'img, iframe, video, audio, object, embed, canvas';
+    var was = Array.prototype.slice.call(old.querySelectorAll(media)), now = Array.prototype.slice.call(copy.querySelectorAll(media));
+    was.forEach(function (el, i) {
+      var c = now[i], r = el.getBoundingClientRect();
+      if (!c) return;
+      if (c.tagName === 'IMG') {
+        c.loading = 'eager';
+        c.style.width = r.width + 'px'; c.style.height = r.height + 'px';
+        return;
+      }
+      var box = document.createElement('div'), cs = getComputedStyle(el);
+      box.style.cssText = 'display:' + (cs.display === 'inline' ? 'inline-block' : cs.display) + ';width:' + r.width + 'px;height:' + r.height + 'px;'
+        + 'border-radius:' + cs.borderRadius + ';background:' + (el.poster ? 'center/cover url("' + el.poster.replace(/"/g, '%22') + '")' : 'rgb(128 128 128/.18)');
+      c.parentNode.replaceChild(box, c);
+    });
     each(copy.querySelectorAll('[id]'), function (el) { el.removeAttribute('id'); });
-    each(copy.querySelectorAll('script, iframe, video, audio, object, embed'), function (el) { el.remove(); });
+    each(copy.querySelectorAll('script'), function (el) { el.remove(); });
+    // A landmark: the first of the page's own elements at the top of the
+    // window, found again in the copy to line it up exactly.
+    var all = old.getElementsByTagName('*'), mark = -1, markTop = 0;
+    for (var k = 0; k < all.length; k++) {
+      var b = all[k].getBoundingClientRect();
+      if (b.height > 0 && b.bottom > top && b.top <= top + 40) { mark = k; markTop = b.top; }
+      if (b.top > top + 40 && mark >= 0) break;
+    }
     var behind = document.createElement('div');
     behind.className = 'dnui-behind';
     behind.setAttribute('aria-hidden', 'true');
@@ -270,20 +335,36 @@
     // In a shadow of its own, with the site's styles: the page's own rules
     // can't see it (one that asks whether the page has a landing, say).
     var inside = behind.attachShadow ? behind.attachShadow({ mode: 'open' }) : behind;
-    function settle() { behind.scrollTop = y; }
-    each(document.querySelectorAll('link[rel~="stylesheet"], style'), function (sheet) {
-      if (inside === behind) return;
-      var c = sheet.cloneNode(true);
-      if (c.tagName === 'LINK') c.addEventListener('load', settle);
-      inside.appendChild(c);
-    });
+    // Stand-ins for the page's html and body, with their classes and
+    // attributes, so the site's rules that start from them (a colour
+    // scheme, whether the page has a landing) still reach the copy.
+    function standIn(el, name) {
+      var d = document.createElement('div');
+      each(el.attributes, function (a) { if (a.name !== 'style' && a.name !== 'id') d.setAttribute(a.name, a.value); });
+      d.classList.add(name);
+      d.classList.remove('dnui-stacked');
+      return d;
+    }
+    var fakeRoot = standIn(root, 'dnui-html'), fakeBody = standIn(document.body, 'dnui-body');
+    function settle() {
+      behind.scrollTop = y;
+      var twin = mark >= 0 ? copy.getElementsByTagName('*')[mark] : null;
+      if (!twin || !behind.offsetHeight) return;
+      // Measured in the card's own size: it's drawn scaled down.
+      var box = behind.getBoundingClientRect(), scale = box.height / behind.offsetHeight;
+      behind.scrollTop += Math.round((twin.getBoundingClientRect().top - box.top) / scale - markTop);
+    }
+    if (inside !== behind) inside.appendChild(sheetsFor());
     var own = document.createElement('style');
-    own.textContent = '.dnui-behind-page{padding-top:' + at + 'px}.dnui-behind-page>div{display:block}';
+    own.textContent = '.dnui-html,.dnui-body{min-height:100%;margin:0}.dnui-behind-page{padding-top:' + at + 'px}.dnui-behind-page>div{display:block}';
     inside.appendChild(own);
+    each(copy.querySelectorAll('img'), function (im) { if (!im.complete) im.addEventListener('load', settle); });
     var page = document.createElement('div');
     page.className = 'dnui-behind-page';
     page.appendChild(copy);
-    inside.appendChild(page);
+    fakeBody.appendChild(page);
+    fakeRoot.appendChild(fakeBody);
+    inside.appendChild(fakeRoot);
     var dark = cardGlow() !== '';
     // The list keeps the colour it had; the item, a fresh page, takes the
     // site's own background (a scroll-driven one has moved on by now).
