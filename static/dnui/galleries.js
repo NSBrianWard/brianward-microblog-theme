@@ -100,8 +100,8 @@
   }
 
   // Full screen, like Keynote's Play.
-  function openViewer(g, start, playing) {
-    var items = photos(g);
+  function openViewer(g, start, playing, list) {
+    var items = list || photos(g);
     if (!items.length) return;
     var viewer = document.createElement('div');
     viewer.className = 'dnui-viewer';
@@ -383,6 +383,31 @@
       });
     }
   }
+  // Pictures in writing (a post's photos): on a block with the lightbox
+  // attribute that isn't a gallery, a click on a picture shows it full
+  // screen, with the others in the same part (the attribute's value, a
+  // selector such as "li" for each post in a list, or the whole block).
+  // Not small pictures (icons, avatars), and not ones that link elsewhere.
+  function pictures(scope) {
+    return Array.prototype.filter.call(scope.querySelectorAll('img'), function (img) {
+      if (img.closest('.dnui-lite,[data-dnui-gallery]')) return false;
+      var a = img.closest('a');
+      if (a && !/\.(jpe?g|png|gif|webp|avif|heic)(\?|$)/i.test(a.getAttribute('href') || '')) return false;
+      return (img.naturalWidth || img.width) >= 160 || !img.complete;
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var img = e.target.closest && e.target.closest('img');
+    var block = img && img.closest('[data-dnui-lightbox]:not([data-dnui-gallery])');
+    if (!block) return;
+    var part = block.getAttribute('data-dnui-lightbox'), scope = (part && img.closest(part)) || block;
+    if (!block.contains(scope)) scope = block;
+    var list = pictures(scope), n = list.indexOf(img);
+    if (n < 0) return;
+    e.preventDefault();
+    openViewer(scope, n, false, list);
+  });
+
   // Each gallery once (a page group's router brings in more views).
   function start(root) {
     each((root || document).querySelectorAll('[data-dnui-gallery]'), function (g) {

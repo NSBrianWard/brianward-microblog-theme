@@ -15,7 +15,7 @@
                         {{ end }}
                         <p class="post-meta"><time class="dt-published" datetime="{{ ($.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($.Date.Format "Jan 2, 2006") }}</time></p>
                     </header>
-                    <article class="post-content e-content">
+                    <article class="post-content e-content" data-dnui-video-links="" data-dnui-lightbox="">
                         {{ $.Content }}
                         {{ if (index $.Params "youtube") }}
                         <figure class="dnui-figure">
@@ -43,4 +43,7 @@
   if (src.indexOf('.m3u8') === -1 || video.canPlayType('application/vnd.apple.mpegurl')) return;
   if (window.Hls && Hls.isSupported()) { var hls = new Hls(); hls.loadSource(src); hls.attachMedia(video); }
 });</script>
+        <script src="/dnui/lite-video.js"></script>
+        <script src="/dnui/video-links.js"></script>
+        <script src="/dnui/galleries.js"></script>
 {{ end }}{{ end }}

@@ -91,7 +91,7 @@
                         {{ $dnuiPaginator1 := $.Paginate $dnuiPages1 20 }}
                         {{ range $dnuiI1, $dnuiP1 := $dnuiPaginator1.Pages }}
                         <li class="h-entry" data-dnui-reveal="up"><a class="u-url" href="{{ $dnuiP1.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP1.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP1.Date.Format "Jan 2, 2006") }}</time></span></a>
-                            <div class="e-content">
+                            <div class="e-content" data-dnui-video-links="" data-dnui-lightbox="">
                               {{ if $dnuiP1.Title }}
                               <h1 class="p-name">{{ $dnuiP1.Title }}</h1>
                               {{ end }}{{ $dnuiP1.Content }}
@@ -127,4 +127,7 @@
         <script src="/dnui/interactions.js"></script>
         <script src="/dnui/effects.js"></script>
         <script src="/dnui/scene.js"></script>
+        <script src="/dnui/lite-video.js"></script>
+        <script src="/dnui/video-links.js"></script>
+        <script src="/dnui/galleries.js"></script>
 {{ end }}
