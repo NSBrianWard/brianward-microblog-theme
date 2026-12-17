@@ -1,0 +1,16 @@
+{{- $items := slice -}}
+{{- range where .Site.RegularPages "Type" "post" -}}
+{{- $item := dict "id" .Permalink "url" .RelPermalink "title" .Title "content_text" (.Plain | htmlUnescape | truncate 4000) "date_published" (.Date.Format "2006-01-02T15:04:05-07:00") -}}
+{{- with .Params.categories }}{{ $item = merge $item (dict "tags" .) }}{{ end -}}
+{{- with .Params.photos }}{{ $item = merge $item (dict "image" (index . 0)) }}{{ end -}}
+{{- $items = $items | append $item -}}
+{{- end -}}
+{{- $categories := slice -}}
+{{- range .Site.Taxonomies.categories.Alphabetical -}}
+{{- $categories = $categories | append (dict "name" .Page.Title "url" .Page.RelPermalink "count" .Count) -}}
+{{- end -}}
+{{- $pages := slice -}}
+{{- range where .Site.RegularPages "Type" "page" -}}
+{{- $pages = $pages | append (dict "title" .Title "url" .RelPermalink "text" (.Plain | htmlUnescape | truncate 4000)) -}}
+{{- end -}}
+{{- dict "version" "https://jsonfeed.org/version/1" "title" .Site.Title "home_page_url" .Site.BaseURL "feed_url" (print .Site.BaseURL "archive/index.json") "items" $items "_dnui_categories" $categories "_dnui_pages" $pages | jsonify -}}
