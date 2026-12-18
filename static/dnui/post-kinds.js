@@ -1,14 +1,16 @@
 (function () {
   if (window.__dnuiPostKinds) return;
   window.__dnuiPostKinds = true;
-  var KEY = 'dnui-post-kind', NAMES = { article: 'articles', post: 'posts' }, asked = 0, state = null;
+  var NAMES = { article: 'articles', post: 'posts' }, asked = 0, state = null;
   // The site's search index, beside this script: which posts are which
   // kind, in the list's order, so only the pages holding the kind chosen
   // are read.
   var me = document.currentScript && document.currentScript.src, order = null;
   function each(list, fn) { Array.prototype.forEach.call(list, fn); }
-  function stored() { try { var v = sessionStorage.getItem(KEY); return NAMES[v] ? v : ''; } catch (_) { return ''; } }
-  function store(v) { try { if (v) sessionStorage.setItem(KEY, v); else sessionStorage.removeItem(KEY); } catch (_) {} }
+  // (Kept while the visit goes on in place, so the stack of items and the
+  // blog agree; a page loaded afresh starts at All.)
+  function stored() { var v = window.__dnuiPostKind; return NAMES[v] ? v : ''; }
+  function store(v) { window.__dnuiPostKind = v || ''; }
   // An article has a title; a post doesn't.
   function kindOf(c) { return c.querySelector('.p-name, h1') ? 'article' : 'post'; }
   function path(u) { try { return new URL(u, location.href).pathname.replace(/(index)?\.html?$/, '').replace(/\/?$/, '/'); } catch (_) { return ''; } }
@@ -201,6 +203,8 @@
     var control = document.querySelector('[data-dnui-kinds]');
     if (!control) { state = null; return; }
     if (state && state.control === control) return;
+    // (The site has the choice: the stack of items shows it too.)
+    try { sessionStorage.setItem('dnui-post-kinds-site', '1'); } catch (_) {}
     var list = listOf(control), items = itemsOf(list), first = items[0];
     var pagerNext = list.querySelector('a[rel~="next"]'), prev = list.querySelector('a[rel~="prev"]'), link = pagerNext || prev;
     // (Its first address kept, for All again: read on, it moves.)

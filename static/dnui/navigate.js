@@ -361,13 +361,18 @@
       tried[p] = true;
       lists.push(u);
     });
+    // (On a site with a blog's choice of kind, the list with the choice:
+    // the blog, not another list before it.)
+    var first = null, choosing = kindsSite();
     function next(i) {
-      if (i >= lists.length) return Promise.reject(new Error('no list'));
+      if (i >= lists.length) return first ? Promise.resolve(first) : Promise.reject(new Error('no list'));
       return get(lists[i].href).then(function (page) {
         var doc = new DOMParser().parseFromString(page.text, 'text/html'), list = doc.querySelector('[data-dnui-main][data-dnui-timeline]');
         var q = list && queueOf(list, page.url, null, null, '');
-        if (!q || !q.items.length) return next(i + 1);
-        return { list: list, q: q, path: path(lists[i]) };
+        if (!q || !(q.items.length || choosing && doc.querySelector('[data-dnui-kinds]'))) return next(i + 1);
+        var found = { list: list, q: q, path: path(lists[i]) };
+        if (choosing && !doc.querySelector('[data-dnui-kinds]')) { first = first || found; return next(i + 1); }
+        return found;
       }, function () { return next(i + 1); });
     }
     return next(0);
@@ -1442,17 +1447,21 @@
   }
   // A blog showing one kind of post (Articles or Posts, PostKinds): its
   // stack steps through that kind only, on each of its pages.
+  // (A site with the choice says so for the visit, so a category's stack
+  // keeps to it too, its choice shown beside the categories.)
+  function kindNow() { var v = window.__dnuiPostKind; return v === 'article' || v === 'post' ? v : ''; }
+  function kindsSite() { try { return sessionStorage.getItem('dnui-post-kinds-site') === '1'; } catch (_) { return false; } }
+  function itemKind(el) { return el.querySelector('.p-name, h1') ? 'article' : 'post'; }
   function postKind(list) {
     var d = list.ownerDocument;
-    if (!d || !d.querySelector('[data-dnui-kinds]')) return '';
-    try { var v = sessionStorage.getItem('dnui-post-kind'); return v === 'article' || v === 'post' ? v : ''; } catch (_) { return ''; }
+    if (!d || !(d.querySelector('[data-dnui-kinds]') || kindsSite())) return '';
+    return kindNow();
   }
   function queueOf(list, base, opened, a, kind) {
     var key = kind !== undefined ? kind : linkKey(a), seen = {}, items = [], only = postKind(list);
     each(list.querySelectorAll('li, article'), function (c) {
       var up = c.parentElement && c.parentElement.closest('li, article');
       if (up && list.contains(up)) return;
-      if (only && c.classList.contains('h-entry') && (c.querySelector('.p-name, h1') ? 'article' : 'post') !== only) return;
       var links = Array.prototype.filter.call(c.querySelectorAll('a[href]'), function (l) {
         var h = l.getAttribute('href') || '';
         if (h.charAt(0) === '#' || l.target && l.target !== '_self' || l.hasAttribute('download')) return false;
@@ -1464,6 +1473,8 @@
       if (!l) return;
       var u = new URL(l.getAttribute('href'), base), p = path(u);
       if (seen[p]) return;
+      // (The item opened stands in front whatever its kind.)
+      if (only && c.classList.contains('h-entry') && p !== opened && itemKind(c) !== only) return;
       seen[p] = true;
       var r = c.getBoundingClientRect && c.ownerDocument === document ? c.getBoundingClientRect() : null;
       var stamp = c.querySelector('time[datetime]');
@@ -1565,11 +1576,13 @@
   // The stack filtered to the chosen categories' items (or all of them
   // again): the item in front stays if it's among them; the ones behind
   // give way to theirs, falling back one after another.
-  function filterTo(tm, terms) {
+  // (Anew: the kind of post shown changed, so every queue is read again.)
+  function filterTo(tm, terms, anew) {
     terms = terms || [];
     var key = terms.map(function (t) { return t.path; }).sort().join('|');
-    if ((tm.filter || '') === key) return;
-    if (!tm.filter && !tm.all) tm.all = { items: tm.items, next: tm.next, prev: tm.prev };
+    if (!anew && (tm.filter || '') === key) return;
+    if (anew) tm.all = null;
+    else if (!tm.filter && !tm.all) tm.all = { items: tm.items, next: tm.next, prev: tm.prev };
     tm.filter = key;
     tm.picked = terms;
     var asked = tm.asked = (tm.asked || 0) + 1, here = tm.items[tm.at];
@@ -1578,6 +1591,12 @@
     var q;
     if (!terms.length && tm.all) q = Promise.resolve({ items: tm.all.items.slice(), next: tm.all.next, prev: tm.all.prev, key: tm.key });
     // (Begun at a category: every item is the main list's, the blog's.)
+    // (The kind changed: the list the stack came from, read again.)
+    else if (!terms.length && anew && stack.path && !termListOf(stack.path)) q = get(new URL(stack.path, location.href).href).then(function (page) {
+      var doc = new DOMParser().parseFromString(page.text, 'text/html'), list = doc.querySelector('[data-dnui-main]');
+      var f = list && queueOf(list, page.url, null, null, tm.key);
+      return f ? { items: f.items, next: f.next, prev: f.prev, key: tm.key } : { items: [], next: null, prev: null, key: tm.key };
+    });
     else if (!terms.length) q = mainList().then(function (found) { return { items: found.q.items, next: found.q.next, prev: found.q.prev, key: tm.key }; });
     else if (terms.length === 1) q = termQueue(tm, terms[0]);
     else {
@@ -1596,7 +1615,10 @@
         return { items: items, next: null, prev: null, key: tm.key };
       });
     }
-    q.then(function (q) { return seek(q, here.path, 6); }).then(function (q) {
+    // (One kind only: enough of it read on to step through; the item in
+    // front sought only if it's that kind.)
+    var kind = kindNow(), keep = !kind || !here || itemKind(here.el) === kind;
+    q.then(function (q) { return kind ? enough(q, 3, 12) : q; }).then(function (q) { return seek(q, here.path, keep ? 6 : 0); }).then(function (q) {
       if (!stack || stack.tm !== tm || tm.asked !== asked) return;
       tm.cats.removeAttribute('aria-busy');
       if (!q.items.length) return;
@@ -1662,6 +1684,40 @@
       if (on) a.setAttribute('aria-describedby', 'dnui-tm-picked'); else a.removeAttribute('aria-describedby');
     });
   }
+  // Articles | All | Posts (a blog's choice, PostKinds) above the
+  // categories, where the blog has both kinds: the stack keeps to the
+  // kind chosen, as it does to the categories chosen.
+  function kindPill(tm) {
+    var mixed = tm.items.some(function (it) { return itemKind(it.el) === 'article'; }) && tm.items.some(function (it) { return itemKind(it.el) === 'post'; });
+    if (!kindsSite() && !kindNow() && !mixed) return null;
+    var pill = tm.kinds = document.createElement('div');
+    pill.className = 'dnui-tm-kinds';
+    pill.setAttribute('role', 'group');
+    pill.setAttribute('aria-label', 'Show');
+    [['article', 'Articles'], ['', 'All'], ['post', 'Posts']].forEach(function (k) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = k[1];
+      b.setAttribute('data-kind', k[0]);
+      b.addEventListener('click', function () {
+        if (root.hasAttribute('data-dnui-vt') || k[0] === kindNow()) return;
+        window.__dnuiPostKind = k[0];
+        markKinds(tm);
+        filterTo(tm, tm.picked || [], true);
+      });
+      pill.appendChild(b);
+    });
+    markKinds(tm);
+    return pill;
+  }
+  function markKinds(tm) {
+    if (tm.kinds) each(tm.kinds.querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-kind') === kindNow() ? 'true' : 'false'); });
+  }
+  // More pages read on until a queue has at least n items (or they run out).
+  function enough(q, n, left) {
+    if (q.items.length >= n || !q.next || left <= 0) return Promise.resolve(q);
+    return seek(q, '', 1).then(function (q) { return enough(q, n, left - 1); });
+  }
   function termRail(tm) {
     tm.cats = document.createElement('nav');
     tm.cats.className = 'dnui-tm-cats';
@@ -1676,6 +1732,8 @@
         if (!guessed) { root.classList.remove('dnui-tm-has-cats'); refitSoon(0); }
         return;
       }
+      var kinds = kindPill(tm);
+      if (kinds) tm.cats.appendChild(kinds);
       var label = document.createElement('div');
       label.className = 'dnui-tm-cats-label';
       label.textContent = 'Categories';
