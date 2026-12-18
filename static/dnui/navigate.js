@@ -874,6 +874,9 @@
       if (cardsOff()) style = 'fade';
       else {
         var to = path(url), fromList = listOf(shown), toList = listOf(to);
+        // A link that opens its page with the card swap, never in front of
+        // a list (a search result: it's from anywhere, not from the list).
+        var swapping = !!(fromLink && fromLink.closest && fromLink.closest('[data-dnui-swap]'));
         // A step through the list's items, older or newer.
         if (stack && stack.tm && stack.tm.going) plan = style = 'step';
         // Paging through a section: no transition, it's the same place.
@@ -881,7 +884,7 @@
         // An item from a list: stacked in front of it.
         // (Not from a link on the list that isn't in one of its cards: a
         // photo in a gallery opens as any page does, a card swapped in.)
-        else if (fromList && !toList && !termOf(url) && !(fromLink && !from && main.contains(fromLink))) plan = style = 'stack';
+        else if (fromList && !toList && !termOf(url) && !swapping && !(fromLink && !from && main.contains(fromLink))) plan = style = 'stack';
         // The item in front's own address (its date, say): it opens on its
         // own, a card swapped in, the stack put away.
         else if (stack && stack.tm && to === shown) back = along(url, back, shown);
@@ -889,7 +892,7 @@
         else if (stack && (to === stack.path || stack.places.indexOf(to) >= 0)) plan = style = 'unstack';
         // An item from an item: the front card changes, the stack stays.
         // (A category's page isn't an item: it opens on its own.)
-        else if (stack && !toList && !termOf(url)) plan = style = 'restack';
+        else if (stack && !toList && !termOf(url) && !swapping) plan = style = 'restack';
         else back = along(url, back, stack ? stack.path : shown);
       }
     }
