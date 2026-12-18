@@ -1,7 +1,7 @@
 {{- $rows := slice -}}
 {{- $c := string .content -}}
 {{- $level := "" -}}
-{{- range slice "1" "2" "3" -}}
+{{- range slice "2" "3" -}}
   {{- if and (eq $level "") (findRE (printf `<h%s[\s>]` .) $c 1) -}}{{- $level = . -}}{{- end -}}
 {{- end -}}
 {{- if $level -}}
@@ -14,8 +14,11 @@
     {{- with findRE `^<h[1-6][^>]*>` $h 1 -}}{{- with findRE `\sid="[^"]*"` (index . 0) 1 -}}{{- $id = replaceRE `^\sid="|"$` "" (index . 0) -}}{{- end -}}{{- end -}}
     {{- if eq $id "" -}}{{- $id = anchorize $title -}}{{- end -}}
     {{- $body := replace . $h "" -}}
+    {{- $free := $body -}}
+    {{- range findRE `<a\s[^>]*>\s*<img[^>]*>\s*</a>` $body -}}{{- $free = replace $free . "" -}}{{- end -}}
+    {{- $imageTags := findRE `<img[^>]*>` $free -}}
     {{- $images := slice -}}
-    {{- range findRE `<img[^>]*>` $body -}}
+    {{- range $imageTags -}}
       {{- with findRE `\ssrc="[^"]*"` . 1 -}}{{- $images = $images | append (htmlUnescape (replaceRE `^\ssrc="|"$` "" (index . 0))) -}}{{- end -}}
     {{- end -}}
     {{- $videos := slice -}}
@@ -31,8 +34,9 @@
         {{- $body = replace $body . "" -}}
       {{- end -}}
     {{- end -}}
-    {{- $body = replaceRE `<img[^>]*>` "" $body -}}
+    {{- range $imageTags -}}{{- $body = replace $body . "" -}}{{- end -}}
     {{- $body = replaceRE `<p>\s*</p>` "" $body -}}
+    {{- $body = replaceRE `href="((?:https?://[^/"]+)?)/home/?(#[^"]*)?"` "href=\"${1}/${2}\"" $body -}}
     {{- $rows = $rows | append (dict "title" $title "id" $id "body" (trim $body " \t\r\n") "images" $images "videos" $videos) -}}
   {{- end -}}
 {{- end -}}

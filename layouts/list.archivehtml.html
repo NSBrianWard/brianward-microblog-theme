@@ -11,17 +11,17 @@
                     <h1 class="post-title">Archive</h1>
                 </header>
                 <div class="archive_categories">
-                    {{ $dnuiPages5 := $.Site.Taxonomies.categories.Alphabetical }}
-                    {{ range $dnuiI5, $dnuiP5 := $dnuiPages5 }}
-                    <p><a href="{{ $dnuiP5.Page.RelPermalink }}">{{ $dnuiP5.Page.Title }}</a></p>
+                    {{ $dnuiPages6 := $.Site.Taxonomies.categories.Alphabetical }}
+                    {{ range $dnuiI6, $dnuiP6 := $dnuiPages6 }}
+                    <p><a href="{{ $dnuiP6.Page.RelPermalink }}">{{ $dnuiP6.Page.Title }}</a></p>
                     {{ end }}
                 </div>
                 <div class="h-feed archive">
-                    {{ $dnuiPages6 := where $.Site.RegularPages "Type" "post" }}
-                    {{ range $dnuiPages6.GroupByDate "January 2006" }}
+                    {{ $dnuiPages7 := where $.Site.RegularPages "Type" "post" }}
+                    {{ range $dnuiPages7.GroupByDate "January 2006" }}
                     <h3 class="dnui-data-group">{{ .Key }}</h3>
-                    {{ range $dnuiI6, $dnuiP6 := .Pages }}
-                    <p class="h-entry"><a class="u-url" href="{{ $dnuiP6.RelPermalink }}"><time class="dt-published" datetime="{{ ($dnuiP6.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP6.Date.Format "2006-01-02") }}</time></a>: <span class="p-summary">{{ with $dnuiP6.Title }}{{ . }}{{ else }}{{ $dnuiP6.Summary | plainify | htmlUnescape | truncate 90 }}{{ end }}</span></p>
+                    {{ range $dnuiI7, $dnuiP7 := .Pages }}
+                    <p class="h-entry"><a class="u-url" href="{{ $dnuiP7.RelPermalink }}"><time class="dt-published" datetime="{{ ($dnuiP7.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP7.Date.Format "2006-01-02") }}</time></a>: <span class="p-summary">{{ with $dnuiP7.Title }}{{ . }}{{ else }}{{ $dnuiP7.Summary | plainify | htmlUnescape | truncate 90 }}{{ end }}</span></p>
                     {{ end }}
                     {{ end }}
                 </div>

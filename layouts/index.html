@@ -29,66 +29,23 @@
                             </svg></span></button>
                 </nav>
                 <div class="profile-block">
-                    <h1><a href="/">Brian<br />Ward</a></h1>
-                    <ul>
-                        <li><a href="https://www.linkedin.com/in/brianscottward/" target="_blank">LinkedIn</a></li>
-                        <li><a href="https://www.brianward.us/uploads/brian-ward-resume.pdf" target="_blank">Resume</a></li>
-                        <li><a href="mailto:hello@example.com?subject=Inquiry%20from%20Your%20Website&amp;body=Hi%20Brian%2C%0D%0A%0D%0AI%20came%20across%20your%20website%20and%20wanted%20to%20reach%20out.%20%5BMention%20your%20reason%20for%20contacting%20here.%5D%0D%0A%0D%0ALooking%20forward%20to%20hearing%20from%20you!%0D%0A%0D%0ABest%2C%0D%0A%0D%0A%5BYour%20Name%5D" title="FACF&nbsp;4D7C&nbsp;0AF3&nbsp;9057&nbsp;3787&nbsp;&nbsp;FEC0&nbsp;B597&nbsp;5E9A&nbsp;B6E5&nbsp;BA48">Contact</a></li>
-                    </ul>
-                    <p>I'm a Seattle-based nerd working in the video game industry.</p>
+                    <div class="dnui-markdown">
+                        {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/home/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" .Content "part" "before" "sections" true) }}{{ end }}
+                    </div>
                 </div>
                 <div class="profile-photo-sm" style="background-image: url(https://www.brianward.us/images/profile2.jpg)"></div>
                 <hr />
-                <div class="profile-block">
-                    <h2>Current Role</h2>
-                    <dl>
-                        <dt>
-                            Build Manager
-                        </dt>
-                        <dd>
-                            <a href="https://www.unchained-entertainment.com" target="_blank">Unchained Entertainment</a>
-                        </dd>
-                    </dl>
-                </div>
-                <div class="profile-block">
-                    <h2>Previous Roles</h2>
-                    <dl>
-                        <dt>
-                            Community Manager / Web Developer
-                        </dt>
-                        <dd>
-                            <a href="https://www.runicgames.com" target="_blank">Runic Games</a>
-                        </dd>
-                        <dt>
-                            Product Feedback Analyst
-                        </dt>
-                        <dd>
-                            CompuCom @ 
-                            <a href="https://www.microsoft.com" target="_blank">Microsoft</a>
-                        </dd>
-                        <dt>
-                            Level 2 Support Agent
-                        </dt>
-                        <dd>
-                            Volt @ VMC (
-                            <a href="https://realnetworks.com" target="_blank">RealNetworks</a>)
-                        </dd>
-                    </dl>
-                </div>
-                <div class="profile-block">
-                    <h2>Find Me on Social Media</h2>
-                    <ul>
-                        <li><a href="https://www.threads.net/@bsward" target="_blank">Threads</a></li>
-                        <li><a href="https://mastodon.online/@brianward" target="_blank">Mastodon</a></li>
-                        <li><a href="https://linktr.ee/brianward" target="_blank">Linktree</a></li>
-                    </ul>
-                </div>
-                <div class="profile-block">
-                    <h2>Member</h2>
-                    <ul>
-                        <li><a href="https://www.dsausa.org" target="_blank"><img src="https://www.brianward.us/images/dsa.svg" alt="DSA" /></a></li>
-                        <li><a href="https://www.iww.org" target="_blank"><img src="https://www.brianward.us/images/iww.svg" alt="IWW" /></a></li>
-                    </ul>
+                <div class="profile-sections">
+                    {{ $dnuiPages1 := slice }}
+                    {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/home/") "Type" "!=" "dnui") }}{{ $dnuiPages1 = partial "dnui/page-sections.html" (dict "content" .Content) }}{{ end }}
+                    {{ range $dnuiI1, $dnuiP1 := $dnuiPages1 }}
+                    <div class="profile-block">
+                        <h2>{{ with (index $dnuiP1 "title") }}{{ . }}{{ end }}</h2>
+                        <div class="profile-body">
+                            {{ with (index $dnuiP1 "body") }}{{ . | safeHTML }}{{ end }}
+                        </div>
+                    </div>
+                    {{ end }}
                 </div>
                 <div class="profile-block apps"></div>
             </section>
@@ -103,50 +60,50 @@
             <div class="wrapper">
                 <div class="home h-feed">
                     <ul class="post-list">
-                        {{ $dnuiPages1 := where $.Site.RegularPages "Type" "post" }}
-                        {{ $dnuiPaginator1 := $.Paginate $dnuiPages1 20 }}
-                        {{ range $dnuiI1, $dnuiP1 := $dnuiPaginator1.Pages }}
-                        <li class="h-entry" data-dnui-reveal="up"><a class="u-url" href="{{ $dnuiP1.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP1.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP1.Date.Format "Jan 2, 2006") }}</time></span></a>
+                        {{ $dnuiPages2 := where $.Site.RegularPages "Type" "post" }}
+                        {{ $dnuiPaginator2 := $.Paginate $dnuiPages2 20 }}
+                        {{ range $dnuiI2, $dnuiP2 := $dnuiPaginator2.Pages }}
+                        <li class="h-entry" data-dnui-reveal="up"><a class="u-url" href="{{ $dnuiP2.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP2.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP2.Date.Format "Jan 2, 2006") }}</time></span></a>
                             <div class="e-content" data-dnui-video-links="" data-dnui-lightbox="" data-dnui-link-cards="">
-                              {{ if $dnuiP1.Title }}
-                              <h1 class="p-name">{{ $dnuiP1.Title }}</h1>
-                              {{ end }}{{ $dnuiP1.Content }}
-                              {{ $dnuiU2 := trim (string (index $dnuiP1.Params "youtube")) " " }}{{ $dnuiY2 := "" }}{{ $dnuiM2 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU2 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU2 1 }}{{ $dnuiY2 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU2 1 }}{{ $dnuiY2 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU2 }}{{ $dnuiY2 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU2 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU2 }}{{ with findRE `/[0-9]+` $dnuiU2 }}{{ $dnuiM2 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
-                              {{ if $dnuiY2 }}
-                              {{ if (index $dnuiP1.Params "youtube") }}
+                              {{ if $dnuiP2.Title }}
+                              <h1 class="p-name">{{ $dnuiP2.Title }}</h1>
+                              {{ end }}{{ $dnuiP2.Content }}
+                              {{ $dnuiU3 := trim (string (index $dnuiP2.Params "youtube")) " " }}{{ $dnuiY3 := "" }}{{ $dnuiM3 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU3 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU3 1 }}{{ $dnuiY3 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU3 1 }}{{ $dnuiY3 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU3 }}{{ $dnuiY3 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU3 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU3 }}{{ with findRE `/[0-9]+` $dnuiU3 }}{{ $dnuiM3 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
+                              {{ if $dnuiY3 }}
+                              {{ if (index $dnuiP2.Params "youtube") }}
                               <figure class="dnui-figure">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY2 }}?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/{{ $dnuiY2 }}/hqdefault.jpg" alt="" loading="lazy" />
+                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY3 }}?autoplay=1" data-dnui-title="Video">
+                              <img src="https://i.ytimg.com/vi/{{ $dnuiY3 }}/hqdefault.jpg" alt="" loading="lazy" />
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                               </div>
                               </figure>
                               {{ end }}
-                              {{ else if $dnuiM2 }}
-                              {{ if (index $dnuiP1.Params "youtube") }}
+                              {{ else if $dnuiM3 }}
+                              {{ if (index $dnuiP2.Params "youtube") }}
                               <figure class="dnui-figure">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM2 }}?autoplay=1" data-dnui-title="Video">
+                              <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM3 }}?autoplay=1" data-dnui-title="Video">
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                               </div>
                               </figure>
                               {{ end }}
                               {{ else }}
-                              {{ if (index $dnuiP1.Params "youtube") }}
+                              {{ if (index $dnuiP2.Params "youtube") }}
                               <figure class="dnui-figure">
-                              <video controls preload="metadata" src="{{ (index $dnuiP1.Params "youtube") }}"></video>
+                              <video controls preload="metadata" src="{{ (index $dnuiP2.Params "youtube") }}"></video>
                               </figure>
                               {{ end }}
                               {{ end }}
                             </div></li>
                         {{ end }}
                     </ul>
-                    {{ if gt $dnuiPaginator1.TotalPages 1 }}
+                    {{ if gt $dnuiPaginator2.TotalPages 1 }}
                     <nav class="dnui-pagination" aria-label="Pages">
-                        {{ if $dnuiPaginator1.HasPrev }}
-                        <a class="dnui-pagination-previous" href="{{ if eq $dnuiPaginator1.Prev.PageNumber 1 }}{{ "/blog/" | relURL }}{{ else }}{{ $dnuiPaginator1.Prev.URL }}{{ end }}" rel="prev">Newer</a>
+                        {{ if $dnuiPaginator2.HasPrev }}
+                        <a class="dnui-pagination-previous" href="{{ if eq $dnuiPaginator2.Prev.PageNumber 1 }}{{ "/blog/" | relURL }}{{ else }}{{ $dnuiPaginator2.Prev.URL }}{{ end }}" rel="prev">Newer</a>
                         {{ end }}
-                        <span class="dnui-pagination-status">Page {{ $dnuiPaginator1.PageNumber }} of {{ $dnuiPaginator1.TotalPages }}</span>
-                        {{ if $dnuiPaginator1.HasNext }}
-                        <a class="dnui-pagination-next" href="{{ $dnuiPaginator1.Next.URL }}" rel="next">Older</a>
+                        <span class="dnui-pagination-status">Page {{ $dnuiPaginator2.PageNumber }} of {{ $dnuiPaginator2.TotalPages }}</span>
+                        {{ if $dnuiPaginator2.HasNext }}
+                        <a class="dnui-pagination-next" href="{{ $dnuiPaginator2.Next.URL }}" rel="next">Older</a>
                         {{ end }}
                     </nav>
                     {{ end }}

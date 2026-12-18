@@ -10,7 +10,7 @@
 {{- $categories = $categories | append (dict "name" .Page.Title "url" .Page.RelPermalink "count" .Count) -}}
 {{- end -}}
 {{- $pages := slice -}}
-{{- range where .Site.RegularPages "Type" "page" -}}
+{{- range where (where .Site.RegularPages "Type" "page") "RelPermalink" "!=" "/home/" -}}
 {{- $pages = $pages | append (dict "title" .Title "url" .RelPermalink "text" (.Plain | htmlUnescape | truncate 4000)) -}}
 {{- end -}}
 {{- dict "version" "https://jsonfeed.org/version/1" "title" .Site.Title "home_page_url" .Site.BaseURL "feed_url" (print .Site.BaseURL "archive/index.json") "items" $items "_dnui_categories" $categories "_dnui_pages" $pages | jsonify -}}

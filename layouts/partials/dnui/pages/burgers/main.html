@@ -9,18 +9,18 @@
                             {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/burgers/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" .Content "part" "before") }}{{ end }}
                         </div>
                         <ul class="burgers">
-                            {{ $dnuiPages23 := slice }}
-                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/burgers/") "Type" "!=" "dnui") }}{{ $dnuiPages23 = partial "dnui/page-rows.html" (dict "content" .Content "rich" (slice "")) }}{{ end }}
-                            {{ $dnuiK23 := slice }}{{ range $dnuiPages23 }}{{ if not (in $dnuiK23 (index . "area")) }}{{ $dnuiK23 = $dnuiK23 | append (index . "area") }}{{ end }}{{ end }}
-                            {{ range $dnuiK23 }}
+                            {{ $dnuiPages24 := slice }}
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/burgers/") "Type" "!=" "dnui") }}{{ $dnuiPages24 = partial "dnui/page-rows.html" (dict "content" .Content "rich" (slice "")) }}{{ end }}
+                            {{ $dnuiK24 := slice }}{{ range $dnuiPages24 }}{{ if not (in $dnuiK24 (index . "area")) }}{{ $dnuiK24 = $dnuiK24 | append (index . "area") }}{{ end }}{{ end }}
+                            {{ range $dnuiK24 }}
                             <h3 class="dnui-data-group">{{ with . }}{{ . }}{{ else }}Other{{ end }}</h3>
-                            {{ range $dnuiI23, $dnuiP23 := where $dnuiPages23 "area" . }}
+                            {{ range $dnuiI24, $dnuiP24 := where $dnuiPages24 "area" . }}
                             <li class="burger">
-                              {{ if (index $dnuiP23 "link") }}<a href="{{ with (index $dnuiP23 "link") }}{{ . }}{{ end }}">{{ with (index $dnuiP23 "name") }}{{ . }}{{ end }}</a>
+                              {{ if (index $dnuiP24 "link") }}<a href="{{ with (index $dnuiP24 "link") }}{{ . }}{{ end }}">{{ with (index $dnuiP24 "name") }}{{ . }}{{ end }}</a>
                               {{ end }}
-                              {{ if (not (index $dnuiP23 "link")) }}<span>{{ with (index $dnuiP23 "name") }}{{ . }}{{ end }}</span>
-                              {{ end }}<span class="stars"> {{ with (index $dnuiP23 "rating") }}{{ . }}{{ end }}</span>
-                              {{ if (index $dnuiP23 "note") }}<small class="burger-note">{{ with (index $dnuiP23 "note") }}{{ . }}{{ end }}</small>
+                              {{ if (not (index $dnuiP24 "link")) }}<span>{{ with (index $dnuiP24 "name") }}{{ . }}{{ end }}</span>
+                              {{ end }}<span class="stars"> {{ with (index $dnuiP24 "rating") }}{{ . }}{{ end }}</span>
+                              {{ if (index $dnuiP24 "note") }}<small class="burger-note">{{ with (index $dnuiP24 "note") }}{{ . }}{{ end }}</small>
                               {{ end }}</li>
                             {{ end }}
                             {{ end }}

@@ -13,6 +13,7 @@
         {{- if lt $i (len $names) -}}
           {{- $name := index $names $i -}}
           {{- $html := trim (replaceRE `(?s)^<td[^>]*>|</td>$` "" .) " \t\r\n" -}}
+          {{- $html = replaceRE `href="((?:https?://[^/"]+)?)/home/?(#[^"]*)?"` "href=\"${1}/${2}\"" $html -}}
           {{- if in $rich $name -}}
             {{- $row = merge $row (dict $name $html) -}}
           {{- else -}}
