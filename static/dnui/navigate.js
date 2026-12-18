@@ -206,7 +206,7 @@
   // A page group's own router runs its pages.
   if (document.querySelector('.dnui-view[data-dnui-views]')) return;
   window.__dnuiNavigation = true;
-  var root = document.documentElement, cache = {}, order = [], loading = null, step = 0, steering = 0, from = null, fromLink = null;
+  var root = document.documentElement, cache = {}, order = [], loading = null, step = 0, steering = 0, from = null, fromLink = null, moment = null;
   function each(list, fn) { Array.prototype.forEach.call(list, fn); }
   function bare(href) { var u = new URL(href, location.href); u.hash = ''; return u.href; }
   function reduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
@@ -322,7 +322,7 @@
     frag.appendChild(style);
     return frag;
   }
-  function stackUp(old, lifted) {
+  function stackUp(old, lifted, light) {
     var top = 10;
     each(document.querySelectorAll('[data-dnui-shared]'), function (el) {
       var r = el.getBoundingClientRect();
@@ -330,6 +330,15 @@
     });
     // Where it was: its top on the page, and how far down it was read.
     var y = window.scrollY, first = old.firstElementChild, at = first ? Math.round(first.getBoundingClientRect().top + y) : 0;
+    // Stepping through its items, the list itself isn't shown behind them:
+    // no copy (a whole page, styled again, is the costliest part of opening).
+    if (light) {
+      var none = document.createElement('div');
+      none.className = 'dnui-behind';
+      none.setAttribute('aria-hidden', 'true');
+      look(top);
+      return { path: shown, places: Object.keys(places(old)), el: none, top: top, y: y, settle: function () {} };
+    }
     var copy = old.cloneNode(true);
     // The card that lifted off to become the item isn't in the list behind it.
     if (lifted && old.contains(lifted)) {
@@ -407,18 +416,21 @@
     fakeBody.appendChild(page);
     fakeRoot.appendChild(fakeBody);
     inside.appendChild(fakeRoot);
-    var dark = cardGlow() !== '';
+    look(top);
+    return { path: shown, places: Object.keys(places(old)), el: behind, top: top, y: y, settle: settle };
+  }
+  function look(top) {
+    var glow = cardGlow(), dark = glow !== '';
     // The list keeps the colour it had; the item, a fresh page, takes the
     // site's own background (a scroll-driven one has moved on by now).
-    var own = getComputedStyle(root).getPropertyValue('--color-bg').trim();
-    root.style.setProperty('--dnui-behind-bg', pageColour() || 'Canvas');
-    root.style.setProperty('--dnui-page', own || pageColour() || 'Canvas');
+    var own = getComputedStyle(root).getPropertyValue('--color-bg').trim(), was = pageColour();
+    root.style.setProperty('--dnui-behind-bg', was || 'Canvas');
+    root.style.setProperty('--dnui-page', own || was || 'Canvas');
     root.style.setProperty('--dnui-behind-top', top + 'px');
     root.style.setProperty('--dnui-behind-sy', Math.max(.86, Math.min(.98, (innerHeight - top + 1) / innerHeight)).toFixed(4));
     root.style.setProperty('--dnui-behind-filter', dark ? 'brightness(.62)' : 'brightness(.86)');
     root.style.setProperty('--dnui-stack-field', cardField() || 'color-mix(in oklab,Canvas 86%,CanvasText)');
-    root.style.setProperty('--dnui-stack-shadow', cardGlow() || '0 -10px 40px -12px rgb(0 0 0/.3),0 -2px 10px rgb(0 0 0/.08)');
-    return { path: shown, places: Object.keys(places(old)), el: behind, top: top, y: y, settle: settle };
+    root.style.setProperty('--dnui-stack-shadow', glow || '0 -10px 40px -12px rgb(0 0 0/.3),0 -2px 10px rgb(0 0 0/.08)');
   }
   // The item's card starts a little below the list's, whether the header
   // above them is in the page's flow or fixed over it.
@@ -843,7 +855,7 @@
         if (card) card.style.removeProperty('view-transition-name');
         // The list's items, to step through from the one opened.
         if (plan === 'stack' && leaving.hasAttribute('data-dnui-timeline')) queue = queueOf(leaving, new URL(left, location.href).href, path(url), link);
-        var built = plan === 'stack' ? stackUp(leaving, card) : null;
+        var built = plan === 'stack' ? stackUp(leaving, card, !!queue) : null;
         // The list coming forward again shows what it had shown: its
         // entrances don't play a second time.
         if (plan === 'unstack' && stack) {
@@ -863,12 +875,8 @@
           root.classList.add('dnui-stacked');
           if (queue) timeline(queue, leaving);
           placeFront();
-          if (cardBox) {
-            var front = fresh.getBoundingClientRect(), page = markIn(fresh, front);
-            stack.card = { path: path(url), box: cardBox, mark: cardMark, front: front, page: page, q: Math.max(.4, Math.min(1.6, cardMark.w / page.w)),
-                           radius: getComputedStyle(root).getPropertyValue('--dnui-grow-radius').trim() || '22px' };
-            line(stack.card);
-          }
+          // (The card's line is drawn once the page is where it opens.)
+          var lining = !!cardBox;
         } else if (plan === 'step' || (going && going.plain)) {
           stack.tm.at = going.to;
           layers();
@@ -900,10 +908,21 @@
         // Where it is now, at once: page states (past the opening, a
         // landing's bar) follow before the page is pictured.
         signal(fresh, 'dnui:viewplaced');
+        // The stack behind, measured again now the page's own styles and
+        // states are in (built before them, its layers showed the wrong
+        // lines through the transition, then jumped once it settled).
+        if (built && stack.tm) layers();
+        if (typeof lining !== 'undefined' && lining) {
+          var front = fresh.getBoundingClientRect(), page = markIn(fresh, front);
+          stack.card = { path: path(url), box: cardBox, mark: cardMark, front: front, page: page, q: Math.max(.4, Math.min(1.6, cardMark.w / page.w)),
+                         radius: getComputedStyle(root).getPropertyValue('--dnui-grow-radius').trim() || '22px' };
+          line(stack.card);
+        }
         // Named again now the page is in: what it hides, it hides.
         if (moving) still(true);
       }
       function done() {
+        if (moment === t) moment = null;
         root.removeAttribute('data-dnui-vt');
         root.removeAttribute('data-dnui-back');
         root.removeAttribute('data-dnui-grow');
@@ -938,7 +957,7 @@
         // into its card (the list's copy has it there), fading as it lands.
         if (plan === 'unstack' && stack && stack.card && stack.card.path === left && y === stack.y) into(stack.card);
         if (plan === 'step') nameStep(going, false);
-        var t = document.startViewTransition(swap);
+        var t = moment = document.startViewTransition(swap);
         t.finished.then(done, done);
         // A page that isn't drawing never takes the picture the transition waits for.
         setTimeout(function () { if (!swapped) { try { t.skipTransition(); } catch (_) {} swap(); done(); } }, 400);
@@ -1037,12 +1056,20 @@
   function line(card) {
     var c = card.box, f = card.front, a = card.mark, b = card.page, q = card.q;
     var px = function (n) { return Math.round(n * 10) / 10 + 'px'; };
-    // The page, at the start: as small as the card's words are to its own.
-    var nw = f.width * q, nl = c.width / 2 + a.x - (f.width / 2 + b.x) * q, nt = a.y - b.y * q;
+    // Where the card was, from the page's corner (the frame is the page's).
+    var cx = c.left - f.left, cy = c.top - f.top;
+    // The page, at the start: as small as the card's words are to its own,
+    // its words on the card's.
+    var tx = cx + c.width / 2 + a.x - (f.width / 2 + b.x) * q, ty = cy + a.y - b.y * q;
     // The card, at the end: as large as the page's words are to its own.
-    var ow = c.width / q, ol = f.width / 2 + b.x - (c.width / 2 + a.x) / q, ot = b.y - a.y / q;
-    sheet().textContent = '@keyframes dnui-vt-grow-new{from{width:' + px(nw) + ';left:' + px(nl) + ';top:' + px(nt) + '}}'
-      + '@keyframes dnui-vt-grow-old{to{width:' + px(ow) + ';left:' + px(ol) + ';top:' + px(ot) + '}}';
+    var ox = f.width / 2 + b.x - (c.width / 2 + a.x) / q, oy = b.y - a.y / q;
+    var r = parseFloat(card.radius) || 22, bottom = Math.max(0, f.height - cy - c.height), right = Math.max(0, f.width - cx - c.width);
+    sheet().textContent = '@keyframes dnui-vt-grow-new{from{transform:translate(' + px(tx) + ',' + px(ty) + ') scale(' + q.toFixed(4) + ')}}'
+      + '@keyframes dnui-vt-grow-old{from{transform:translate(' + px(cx) + ',' + px(cy) + ')}to{transform:translate(' + px(ox) + ',' + px(oy) + ') scale(' + (1 / q).toFixed(4) + ')}}'
+      + '@keyframes dnui-vt-open{from{clip-path:inset(' + px(cy) + ' ' + px(right) + ' ' + px(bottom) + ' ' + px(cx) + ' round ' + px(r) + ')}'
+      + '35%{scale:1.018}to{clip-path:inset(0px 0px 0px 0px round 22px 22px 0px 0px)}}'
+      + 'html[data-dnui-grow]::view-transition-old(dnui-front){width:' + px(c.width) + ';height:' + px(c.height) + '}'
+      + 'html[data-dnui-grow]::view-transition-image-pair(dnui-front){transform-origin:' + px(cx + c.width / 2) + ' ' + px(cy + c.height / 2) + '}';
   }
   // Back: the page zooms down into its card's box, the way it came.
   function into(card) {
@@ -1150,6 +1177,23 @@
     tm.older.addEventListener('click', function () { stepBy(1); });
     tm.newer.addEventListener('click', function () { stepBy(-1); });
     tm.arrows.appendChild(tm.older); tm.arrows.appendChild(tm.when); tm.arrows.appendChild(tm.newer);
+    // Drawn in 3D where the browser can: the older arrow points back into
+    // the stack, toward where it vanishes; the newer, turned round, out
+    // toward the visitor.
+    arrows3D(tm);
+    // Back to the list, as it was.
+    tm.back = document.createElement('button');
+    tm.back.type = 'button';
+    tm.back.className = 'dnui-tm-back';
+    var listName = '';
+    each(document.querySelectorAll('[data-dnui-shared] a[href]'), function (a) {
+      if (!listName && path(new URL(a.href, location.href)) === stack.path) listName = a.textContent.trim();
+    });
+    tm.back.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    tm.back.appendChild(document.createTextNode(listName || 'Back'));
+    tm.back.setAttribute('aria-label', 'Back to ' + (listName || 'the list'));
+    tm.back.addEventListener('click', function () { if (!root.hasAttribute('data-dnui-vt')) history.back(); });
+    document.body.appendChild(tm.back);
     tm.el.addEventListener('click', function (e) {
       var l = e.target.closest && e.target.closest('.dnui-tm-layer');
       if (l) stepBy(+l.getAttribute('data-k'));
@@ -1160,10 +1204,15 @@
     document.body.appendChild(tm.arrows);
     layers();
   }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.defaultPrevented || !stack || !stack.tm || root.hasAttribute('data-dnui-vt')) return;
+    if (document.querySelector('dialog[open], .dnui-settings-open, [aria-modal=true]')) return;
+    history.back();
+  });
   function dropTimeline(keepStack) {
     var tm = stack && stack.tm;
     if (!tm) return;
-    tm.el.remove(); tm.arrows.remove();
+    tm.el.remove(); tm.arrows.remove(); if (tm.back) tm.back.remove();
     stack.tm = null;
     root.classList.remove('dnui-tm-on');
     if (keepStack) placeFront();
@@ -1206,7 +1255,12 @@
       // the layer shows above the one in front of it: the dates recede.
       var at = c.card.querySelector('time, h1, h2, h3, p') || c.card;
       var d = (at.getBoundingClientRect().top - inner.getBoundingClientRect().top) / s;
-      inner.style.marginTop = Math.round(Math.max(4, gaps[k - 1] * .22) - d) + 'px';
+      var m = Math.round(Math.max(4, gaps[k - 1] * .22) - d);
+      inner.style.marginTop = m + 'px';
+      // Only the strip that shows above the one in front: what's below it
+      // never shows, even while the front card is still rising into place.
+      var strip = Math.round(gaps[k - 1] / s) - m, fade = 'linear-gradient(#000 ' + (strip - 8) + 'px,transparent ' + strip + 'px)';
+      inner.style.webkitMaskImage = fade; inner.style.maskImage = fade;
       tm.shown.push({ it: it, el: layer, k: k });
     }
     var here = tm.items[tm.at];
@@ -1224,9 +1278,16 @@
     each(tm.el.querySelectorAll('.dnui-tm-layer'), function (l) { l.style.removeProperty('view-transition-name'); });
     main.style.removeProperty('view-transition-name');
     tm.arrows.style.removeProperty('view-transition-name');
-    [tm.at + 1, tm.at - 1].forEach(function (i) { if (tm.items[i]) get(tm.items[i].url).catch(function () {}); });
-    if (tm.at >= tm.items.length - 3) more(tm, 'next');
-    if (tm.at <= 1) more(tm, 'prev');
+    [tm.at + 1, tm.at - 1, tm.at + 2, tm.at - 2, tm.at + 3].forEach(function (i) { if (tm.items[i]) get(tm.items[i].url).catch(function () {}); });
+    if (tm.at >= tm.items.length - 4) more(tm, 'next');
+    if (tm.at <= 2) more(tm, 'prev');
+    tm.target = null;
+    if (tm.draw) tm.draw();
+    if (tm.queued != null) {
+      var q = tm.queued;
+      tm.queued = null;
+      setTimeout(function () { if (stack && stack.tm === tm && !root.hasAttribute('data-dnui-vt')) stepTo(tm, q); }, 0);
+    }
   }
   function more(tm, way) {
     var href = tm[way];
@@ -1244,19 +1305,41 @@
     }).catch(function () { tm[way] = null; }).then(function () { tm['loading' + way] = null; });
     return p;
   }
+  // Clicked again while one is moving: that one hurries to its end and
+  // the next goes on from there, however many clicks ahead.
   function stepBy(n) {
     var tm = stack && stack.tm;
-    if (!tm || loading || root.hasAttribute('data-dnui-vt')) return;
-    var j = tm.at + n;
+    if (!tm) return;
+    var base = tm.queued != null ? tm.queued : tm.target != null ? tm.target : tm.at, j = base + n;
     if (!tm.items[j]) {
       var way = n > 0 ? 'next' : 'prev';
       if (!tm[way]) return;
-      var before = tm.items.length, at = tm.at;
-      more(tm, way).then(function () { if (stack && stack.tm === tm && tm.items.length > before) stepBy(n > 0 ? 1 : -1); });
+      var before = tm.items.length;
+      more(tm, way).then(function () {
+        if (!stack || stack.tm !== tm || tm.items.length === before) return;
+        stepBy(n > 0 ? 1 : -1);
+      });
       return;
     }
-    tm.going = { to: j, older: n > 0 };
-    go(new URL(tm.items[j].url), 'replace', 0, n < 0);
+    if (loading || root.hasAttribute('data-dnui-vt')) {
+      tm.queued = j;
+      hurry();
+      return;
+    }
+    stepTo(tm, j);
+  }
+  function stepTo(tm, j) {
+    if (j === tm.at || !tm.items[j]) return;
+    tm.target = j;
+    tm.going = { to: j, older: j > tm.at };
+    go(new URL(tm.items[j].url), 'replace', 0, j < tm.at);
+  }
+  function hurry() {
+    if (!moment || !document.getAnimations) return;
+    each(document.getAnimations(), function (a) {
+      var e = a.effect;
+      if (e && e.pseudoElement && e.pseudoElement.indexOf('::view-transition') === 0) try { a.playbackRate = 4; } catch (_) {}
+    });
   }
   // Each item its own layer while it moves: the one leaving flies past
   // the visitor (older) or comes in from there (newer); the rest move up
@@ -1270,7 +1353,7 @@
     tm.arrows.style.viewTransitionName = 'dnui-tm-arrows';
     if (after) return;
     var css = '', z = function (it, v) { css += '::view-transition-group(' + name(it) + '){z-index:' + v + '}'; };
-    for (var i = Math.max(0, from - 1); i <= Math.min(tm.items.length - 1, from + n + 1); i++) {
+    for (var i = Math.max(0, Math.min(from, going.to) - 1); i <= Math.min(tm.items.length - 1, Math.max(from, going.to) + n + 1); i++) {
       var d = Math.min(Math.abs(i - from), Math.abs(i - going.to));
       z(tm.items[i], n + 1 - d);
     }
@@ -1278,16 +1361,152 @@
     // The one changing between its copy in the stack and its page: the
     // copy gives way quickly, so the words don't show twice.
     var moved = going.older ? tm.items[going.to] : tm.items[from];
-    if (moved) css += '::view-transition-old(' + name(moved) + '){animation-duration:' + (going.older ? '.22s' : '.45s') + '}::view-transition-new(' + name(moved) + '){animation-duration:' + (going.older ? '.3s' : '.25s') + '}';
+    if (moved) css += '::view-transition-old(' + name(moved) + '){animation-duration:' + (going.older ? '.16s' : '.32s') + '}::view-transition-new(' + name(moved) + '){animation-duration:' + (going.older ? '.22s' : '.18s') + '}';
     if (going.older) {
-      if (gone) css += '::view-transition-group(' + name(gone) + '){z-index:' + (n + 3) + '}::view-transition-old(' + name(gone) + '){animation:.6s cubic-bezier(.4,0,.2,1) both dnui-tm-out;transform-origin:50% 0}';
-      if (come) css += '::view-transition-new(' + name(come) + '){animation:.45s ease .2s both dnui-tm-appear;transform-origin:50% 0}';
+      if (gone) css += '::view-transition-group(' + name(gone) + '){z-index:' + (n + 3) + '}::view-transition-old(' + name(gone) + '){animation:.42s cubic-bezier(.4,0,.2,1) both dnui-tm-out;transform-origin:50% 0}';
+      if (come) css += '::view-transition-new(' + name(come) + '){animation:.32s ease .12s both dnui-tm-appear;transform-origin:50% 0}';
     } else {
-      if (come) css += '::view-transition-group(' + name(come) + '){z-index:' + (n + 3) + '}::view-transition-new(' + name(come) + '){animation:.6s cubic-bezier(.2,.8,.2,1) both dnui-tm-in;transform-origin:50% 0}';
-      if (gone) css += '::view-transition-old(' + name(gone) + '){animation:.3s ease both dnui-vt-fade-out}';
+      if (come) css += '::view-transition-group(' + name(come) + '){z-index:' + (n + 3) + '}::view-transition-new(' + name(come) + '){animation:.42s cubic-bezier(.2,.8,.2,1) both dnui-tm-in;transform-origin:50% 0}';
+      if (gone) css += '::view-transition-old(' + name(gone) + '){animation:.22s ease both dnui-vt-fade-out}';
     }
     for (var h = 1; h <= 16; h++) css += '::view-transition-group(dnui-shared-' + h + '){z-index:' + (n + 10) + '}';
     sheet().textContent = css;
+  }
+
+  // The arrows in 3D (WebGL): a bevelled arrow, glossy, in the page's
+  // tint, lit from above. One drawing context for both; each button shows
+  // its own copy. Without WebGL they stay the drawn chevrons.
+  var glArrows = null;
+  function arrowRenderer() {
+    if (glArrows !== null) return glArrows;
+    glArrows = false;
+    var cv = document.createElement('canvas'), g;
+    try { g = cv.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); } catch (_) {}
+    if (!g) return glArrows;
+    // The outline, pointing up (+y), counter-clockwise.
+    var P = [[0, 1], [-.78, .12], [-.3, .12], [-.3, -.92], [.3, -.92], [.3, .12], [.78, .12]];
+    function inset(pts, d) {
+      return pts.map(function (p, i) {
+        var a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length];
+        var e1 = [p[0] - a[0], p[1] - a[1]], e2 = [b[0] - p[0], b[1] - p[1]];
+        var l1 = Math.hypot(e1[0], e1[1]), l2 = Math.hypot(e2[0], e2[1]);
+        var n1 = [-e1[1] / l1, e1[0] / l1], n2 = [-e2[1] / l2, e2[0] / l2];
+        var m = [n1[0] + n2[0], n1[1] + n2[1]], ml = Math.hypot(m[0], m[1]) || 1;
+        m = [m[0] / ml, m[1] / ml];
+        var k = d / Math.max(.25, m[0] * n1[0] + m[1] * n1[1]);
+        return [p[0] + m[0] * k, p[1] + m[1] * k];
+      });
+    }
+    var T = .34, B = .09, Q = inset(P, B), v = [], nrm = [];
+    function tri(a, b, c, na, nb, nc) { v.push.apply(v, a.concat(b, c)); nrm.push.apply(nrm, na.concat(nb || na, nc || na)); }
+    function face(pts, z, n, flip) {
+      var t = [[0, 1, 6], [2, 3, 4], [2, 4, 5]];
+      t.forEach(function (f) {
+        var a = pts[f[0]].concat(z), b = pts[f[1]].concat(z), c = pts[f[2]].concat(z);
+        if (flip) tri(a, c, b, n); else tri(a, b, c, n);
+      });
+    }
+    face(Q, T / 2, [0, 0, 1]);
+    face(P, -T / 2, [0, 0, -1], true);
+    for (var i = 0; i < P.length; i++) {
+      var j = (i + 1) % P.length, e = [P[j][0] - P[i][0], P[j][1] - P[i][1]], l = Math.hypot(e[0], e[1]);
+      var out = [e[1] / l, -e[0] / l, 0], bev = [out[0] * .7, out[1] * .7, .71];
+      var a = P[i].concat(T / 2 - B), b = P[j].concat(T / 2 - B), c = Q[j].concat(T / 2), d = Q[i].concat(T / 2);
+      tri(a, b, c, bev); tri(a, c, d, bev);
+      var a2 = P[i].concat(-T / 2), b2 = P[j].concat(-T / 2);
+      tri(a2, b2, b, out); tri(a2, b, a, out);
+    }
+    function shader(type, src) { var s = g.createShader(type); g.shaderSource(s, src); g.compileShader(s); return s; }
+    var prog = g.createProgram();
+    g.attachShader(prog, shader(g.VERTEX_SHADER,
+      'attribute vec3 p;attribute vec3 n;uniform mat4 m;uniform mat4 pr;varying vec3 vn;varying vec3 vp;' +
+      'void main(){vec4 w=m*vec4(p,1.);vp=w.xyz;vn=mat3(m)*n;gl_Position=pr*w;}'));
+    g.attachShader(prog, shader(g.FRAGMENT_SHADER,
+      'precision mediump float;varying vec3 vn;varying vec3 vp;uniform vec3 c;uniform float glow;' +
+      'void main(){vec3 N=normalize(vn);vec3 V=normalize(-vp);vec3 L=normalize(vec3(-.35,.85,.55));vec3 H=normalize(L+V);' +
+      'float d=max(dot(N,L),0.);float s=pow(max(dot(N,H),0.),110.);float s2=pow(max(dot(N,normalize(vec3(.6,.3,.8)+V)),0.),24.);' +
+      'float f=pow(1.-max(dot(N,V),0.),2.5);vec3 R=reflect(-V,N);' +
+      'float hz=smoothstep(-.05,.25,R.y);vec3 env=mix(c*.18,mix(c,vec3(1.),.75),hz);' +
+      'vec3 col=c*(.18+.62*d)+env*(.28+.5*f)+vec3(1.)*(s*1.6+s2*.12)+mix(c,vec3(1.),.5)*f*.35;' +
+      'gl_FragColor=vec4(col*(1.+glow*.22),1.);}'));
+    g.linkProgram(prog);
+    if (!g.getProgramParameter(prog, g.LINK_STATUS)) return glArrows;
+    var buf = g.createBuffer(), nb = g.createBuffer();
+    g.bindBuffer(g.ARRAY_BUFFER, buf); g.bufferData(g.ARRAY_BUFFER, new Float32Array(v), g.STATIC_DRAW);
+    g.bindBuffer(g.ARRAY_BUFFER, nb); g.bufferData(g.ARRAY_BUFFER, new Float32Array(nrm), g.STATIC_DRAW);
+    var count = v.length / 3;
+    function mul(a, b) {
+      var o = new Array(16);
+      for (var r = 0; r < 4; r++) for (var k = 0; k < 4; k++) o[k * 4 + r] = a[r] * b[k * 4] + a[4 + r] * b[k * 4 + 1] + a[8 + r] * b[k * 4 + 2] + a[12 + r] * b[k * 4 + 3];
+      return o;
+    }
+    function rx(t) { var c = Math.cos(t), s = Math.sin(t); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; }
+    function rz(t) { var c = Math.cos(t), s = Math.sin(t); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; }
+    function tr(x, y, z) { return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]; }
+    function persp(fov, near, far) { var f = 1 / Math.tan(fov / 2); return [f, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]; }
+    glArrows = function (out, colour, back, hover, press) {
+      var size = out.width;
+      if (cv.width !== size) { cv.width = cv.height = size; }
+      g.viewport(0, 0, size, size);
+      g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+      g.enable(g.DEPTH_TEST);
+      g.useProgram(prog);
+      // Back: tipped away, toward the vanishing point up behind the stack;
+      // forward: the same, turned round to point out of the page.
+      var lean = -1.0, turn = back ? .22 : Math.PI + .22, push = press ? -.25 : hover ? .12 : 0;
+      var m = mul(tr(0, back ? -.08 : .08, -3.1 + push * (back ? -1 : 1)), mul(rx(lean), rz(turn)));
+      g.uniformMatrix4fv(g.getUniformLocation(prog, 'm'), false, new Float32Array(m));
+      g.uniformMatrix4fv(g.getUniformLocation(prog, 'pr'), false, new Float32Array(persp(.62, .1, 20)));
+      g.uniform3fv(g.getUniformLocation(prog, 'c'), colour);
+      g.uniform1f(g.getUniformLocation(prog, 'glow'), hover ? 1 : 0);
+      var pl = g.getAttribLocation(prog, 'p'), nl = g.getAttribLocation(prog, 'n');
+      g.bindBuffer(g.ARRAY_BUFFER, buf); g.enableVertexAttribArray(pl); g.vertexAttribPointer(pl, 3, g.FLOAT, false, 0, 0);
+      g.bindBuffer(g.ARRAY_BUFFER, nb); g.enableVertexAttribArray(nl); g.vertexAttribPointer(nl, 3, g.FLOAT, false, 0, 0);
+      g.drawArrays(g.TRIANGLES, 0, count);
+      var x = out.getContext('2d');
+      x.clearRect(0, 0, size, size);
+      x.drawImage(cv, 0, 0);
+    };
+    return glArrows;
+  }
+  function tintRGB() {
+    var x = document.createElement('canvas').getContext('2d');
+    x.fillStyle = '#7a5cff';
+    x.fillStyle = getComputedStyle(root).getPropertyValue('--dnui-tint').trim() || '#7a5cff';
+    x.fillRect(0, 0, 1, 1);
+    var d = x.getImageData(0, 0, 1, 1).data;
+    // Richer: pushed away from grey, and lifted a little so a dark tint
+    // still reads as a solid shape.
+    var rgb = [d[0] / 255, d[1] / 255, d[2] / 255], grey = (rgb[0] + rgb[1] + rgb[2]) / 3;
+    return rgb.map(function (c) { return Math.max(0, Math.min(1, grey + (c - grey) * 1.6)) * .82 + .1; });
+  }
+  function arrows3D(tm) {
+    var draw = arrowRenderer();
+    if (!draw) return;
+    tm.arrows.classList.add('dnui-tm-3d');
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    [[tm.older, true], [tm.newer, false]].forEach(function (b) {
+      var button = b[0], back = b[1], c = document.createElement('canvas'), hover = false, press = false;
+      button.textContent = '';
+      c.className = 'dnui-tm-arrow';
+      c.setAttribute('aria-hidden', 'true');
+      button.appendChild(c);
+      function paint() {
+        var css = button.clientWidth || 64;
+        c.width = c.height = Math.round(css * dpr);
+        draw(c, tm.colour || (tm.colour = tintRGB()), back, hover && !button.disabled, press);
+      }
+      button.addEventListener('pointerenter', function () { hover = true; paint(); });
+      button.addEventListener('pointerleave', function () { hover = press = false; paint(); });
+      button.addEventListener('pointerdown', function () { press = true; paint(); });
+      button.addEventListener('pointerup', function () { press = false; paint(); });
+      button.addEventListener('focus', function () { hover = true; paint(); });
+      button.addEventListener('blur', function () { hover = false; paint(); });
+      b.push(paint);
+      (tm.paints = tm.paints || []).push(paint);
+    });
+    tm.draw = function () { tm.colour = tintRGB(); tm.paints.forEach(function (p) { p(); }); };
+    requestAnimationFrame(tm.draw);
   }
   // After a page group's router or any other handler.
   window.addEventListener('click', function (e) {

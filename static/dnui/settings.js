@@ -136,6 +136,10 @@
   // A click on the page (not on the settings) brings it forward, then does
   // what it was for (a link opens, a button presses) once the page is
   // itself again; a click on nothing in particular only brings it forward.
+  // A tap (touch or pen) only closes it: a finger reaches for the page to
+  // put the settings away, not to press whatever lay under it.
+  var touched = false;
+  document.addEventListener('pointerdown', function (e) { touched = e.pointerType === 'touch' || e.pointerType === 'pen'; }, true);
   var ACT = 'a[href], button, input, select, textarea, label, summary, [role=button], [role=link], [role=tab], [onclick], [tabindex]:not([tabindex="-1"])';
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest(TOGGLE);
@@ -146,7 +150,9 @@
       return;
     }
     e.preventDefault(); e.stopPropagation();
-    var act = e.target.closest && e.target.closest(ACT);
+    // (Safari calls a tap's click a mouse's: the press before it says.)
+    var tap = touched || e.pointerType === 'touch' || e.pointerType === 'pen';
+    var act = !tap && e.target.closest && e.target.closest(ACT);
     if (act && act.closest('.dnui-settings-sheet')) act = null;
     var how = { bubbles: true, cancelable: true, view: window, button: e.button, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey };
     close(false, act ? function () {
@@ -157,7 +163,9 @@
     } : null);
   }, true);
   document.addEventListener('keydown', function (e) { if (shown && e.key === 'Escape') { e.preventDefault(); close(true); } });
-  window.addEventListener('resize', function () { if (shown) close(false); });
+  // A window made narrower or wider (not a phone's bars coming and going).
+  var wide = innerWidth;
+  window.addEventListener('resize', function () { if (innerWidth !== wide) { wide = innerWidth; if (shown) close(false); } });
   window.addEventListener('popstate', function () { if (shown) close(false); });
   // A page loaded in place: closed, and its buttons say so.
   document.addEventListener('dnui:viewswap', function () { if (shown) { shown = true; close(false); } });
