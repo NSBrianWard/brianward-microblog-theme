@@ -24,7 +24,8 @@
     var out = [], seen = {}, u = indexURL(b);
     function add(o, from) {
       try { o.url = new URL(o.url, from).href; } catch (e) { return; }
-      var key = o.url.replace(/[?#].*$/, '').replace(/\/index\.html$/, '/').replace(/\.html$/, '');
+      // (A place on a page, `/projects/#oscars-party`, is its own result.)
+      var key = o.url.replace(/[?#].*$/, '').replace(/\/index\.html$/, '/').replace(/\.html$/, '') + (o.url.match(/#.+$/) || [''])[0];
       if (!o.url || seen[key]) return;
       seen[key] = 1;
       o.text = o.text || ''; o.t = fold(o.title); o.x = fold(o.text); o.g = fold((o.tags || []).join(' '));

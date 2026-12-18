@@ -11,6 +11,14 @@
 {{- end -}}
 {{- $pages := slice -}}
 {{- range where (where .Site.RegularPages "Type" "page") "RelPermalink" "!=" "/home/" -}}
-{{- $pages = $pages | append (dict "title" .Title "url" .RelPermalink "text" (.Plain | htmlUnescape | truncate 4000)) -}}
+{{- $html := string (partial "dnui/page-html.html" .) -}}
+{{- $sections := partial "dnui/page-sections.html" (dict "content" $html) -}}
+{{- $text := .Plain -}}
+{{- if $sections }}{{ $text = replaceRE `(?s)<h[23][\s>].*$` "" $html | plainify }}{{ end -}}
+{{- $pages = $pages | append (dict "title" .Title "url" .RelPermalink "text" (trim ($text | htmlUnescape | truncate 4000 | htmlUnescape) " \t\r\n")) -}}
+{{- $at := .RelPermalink -}}
+{{- range $sections -}}
+{{- $pages = $pages | append (dict "title" .title "url" (print $at "#" .id) "text" (trim (.body | plainify | htmlUnescape | truncate 4000 | htmlUnescape) " \t\r\n")) -}}
+{{- end -}}
 {{- end -}}
 {{- dict "version" "https://jsonfeed.org/version/1" "title" .Site.Title "home_page_url" .Site.BaseURL "feed_url" (print .Site.BaseURL "archive/index.json") "items" $items "_dnui_categories" $categories "_dnui_pages" $pages | jsonify -}}

@@ -63,6 +63,9 @@
                               {{ end }}
                               {{ end }}
                               <a class="back-to-index" href="#project-index">↑ All projects</a>
+                              {{ if (index (index (append (dict) (after (add $dnuiI13 1) $dnuiPages13)) 0) "title") }}
+                              <a class="next-project" href="#{{ with (index (index (append (dict) (after (add $dnuiI13 1) $dnuiPages13)) 0) "id") }}{{ . }}{{ end }}"><span class="next-project-label">Next</span><span class="next-project-title">{{ with (index (index (append (dict) (after (add $dnuiI13 1) $dnuiPages13)) 0) "title") }}{{ . }}{{ end }}</span><span class="next-project-arrow">↓</span></a>
+                              {{ end }}
                             </section>
                             {{ end }}
                         </div>

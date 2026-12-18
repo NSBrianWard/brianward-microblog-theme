@@ -1058,7 +1058,9 @@
         else window.scrollTo({ top: y || 0, left: 0, behavior: 'instant' });
         root.style.scrollBehavior = smooth;
         if (!spot && y) hold(y);
-        else if (spot && opens && !id) holdAt(spot);
+        // (Kept there while what's above it loads: a section, or a place
+        // named in the address, `/projects/#oscars-party`.)
+        else if (spot && (id || opens)) holdAt(spot);
         // Where it is now, at once: page states (past the opening, a
         // landing's bar) follow before the page is pictured.
         signal(fresh, 'dnui:viewplaced');
