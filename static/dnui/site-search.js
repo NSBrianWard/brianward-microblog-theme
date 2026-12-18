@@ -3,7 +3,12 @@
   window.__dnuiSiteSearch = true;
   var me = document.currentScript, base = me && me.src ? me.src : null;
   var SEL = '[data-dnui-site-search]', LIMIT = 50;
-  var items = null, cats = [], loading = null, dlg, input, list, status, chips, active = -1, shown = [], before = null, followed = false, held = 0, pinned = null;
+  var items = null, cats = [], loading = null, dlg, input, list, status, chips, filters, active = -1, shown = [], before = null, followed = false, held = 0, pinned = null;
+  // What's found, by kind: a post (no title, as on a microblog), an
+  // article (a post with a title), a page, a category.
+  var KINDS = [['post', 'Posts', 'Post'], ['article', 'Articles', 'Article'], ['page', 'Pages', 'Page'], ['category', 'Categories', 'Category']];
+  var filter = 'all', EACH = 5;
+  function named(k, one) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return KINDS[i][one ? 2 : 1]; return ''; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   // Lower case without accents, the same length as what it folds.
   function fold(s) { return (s || '').toLowerCase().replace(/[^\u0000-\u007f]/g, function (c) { return c.normalize ? c.normalize('NFD')[0] : c; }); }
@@ -38,7 +43,7 @@
         (f._dnui_categories || []).forEach(function (c) { var o = { kind: 'category', title: c.name, url: c.url, count: c.count }; add(o, mu); if (o.t) cats.push(o); });
         (f._dnui_pages || []).forEach(function (p) { add({ kind: 'page', title: p.title, url: p.url, text: p.text }, mu); });
         (f.items || []).forEach(function (i) {
-          add({ kind: 'post', title: i.title || '', url: i.url || i.id, text: i.content_text || '', date: i.date_published, tags: i.tags, image: i.image }, mu);
+          add({ kind: i.title ? 'article' : 'post', title: i.title || '', url: i.url || i.id, text: i.content_text || '', date: i.date_published, tags: i.tags, image: i.image }, mu);
         });
       });
       items = out;
@@ -64,7 +69,7 @@
         if (!s) return;
         score += s;
       }
-      if (o.kind !== 'post') score += 3;
+      if (o.kind === 'page' || o.kind === 'category') score += 3;
       hits.push([score, o]);
     });
     hits.sort(function (a, b) { return b[0] - a[0] || String(b[1].date || '').localeCompare(String(a[1].date || '')); });
@@ -96,8 +101,9 @@
     return (start > 0 ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '');
   }
   function when(s) { var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); }
+  function rowsOf() { return list.querySelectorAll('[role=option]'); }
   function select(i) {
-    var rows = list.children;
+    var rows = rowsOf();
     if (active >= 0 && rows[active]) rows[active].setAttribute('aria-selected', 'false');
     active = i;
     if (i >= 0 && rows[i]) {
@@ -106,31 +112,87 @@
       rows[i].scrollIntoView({ block: 'nearest' });
     } else input.removeAttribute('aria-activedescendant');
   }
+  // Everything of a kind, to look through with nothing typed: the newest
+  // posts first, pages and categories by name.
+  function all(k) {
+    var of = items.filter(function (o) { return o.kind === k; });
+    return k === 'post' || k === 'article'
+      ? of.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); })
+      : of.sort(function (a, b) { return a.title.localeCompare(b.title); });
+  }
+  function row(o, terms, n) {
+    var li = el('li'), a = el('a', 'dnui-search-hit dnui-search-' + o.kind), main = el('span', 'dnui-search-main');
+    li.id = 'dnui-search-' + n; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
+    a.href = o.url; a.tabIndex = -1;
+    if (o.image) { var img = el('img', 'dnui-search-thumb'); img.src = o.image; img.alt = ''; img.loading = 'lazy'; a.appendChild(img); }
+    var about = o.kind === 'category' ? (o.count ? o.count + (o.count === 1 ? ' post' : ' posts') : '')
+      : o.kind === 'page' ? '' : [when(o.date)].concat(o.tags || []).filter(Boolean).join(' · ');
+    var kind = [filter === 'all' ? '' : named(o.kind, true), about].filter(Boolean).join(' · ');
+    if (kind) main.appendChild(el('span', 'dnui-search-kind', kind));
+    if (o.title) main.appendChild(marked(el('span', 'dnui-search-title'), o.title, terms));
+    if (o.text) main.appendChild(marked(el('span', 'dnui-search-snippet'), terms.length ? around(o, terms) : o.text.slice(0, 220), terms));
+    a.appendChild(main); li.appendChild(a);
+    return li;
+  }
+  // The kinds to choose from, each with how many it has for what's typed.
+  function choices(counts, total) {
+    filters.textContent = '';
+    var some = KINDS.filter(function (k) { return items && items.some(function (o) { return o.kind === k[0]; }); });
+    filters.hidden = some.length < 2;
+    [['all', 'All']].concat(some).forEach(function (k) {
+      var b = el('button', 'dnui-search-filter', k[1]);
+      b.type = 'button'; b.setAttribute('aria-pressed', filter === k[0] ? 'true' : 'false');
+      var n = k[0] === 'all' ? total : counts[k[0]] || 0;
+      b.appendChild(el('span', 'dnui-search-count', String(n)));
+      if (!n && filter !== k[0]) b.disabled = true;
+      b.addEventListener('click', function () { filter = k[0]; render(); input.focus({ preventScroll: true }); });
+      filters.appendChild(b);
+    });
+  }
   function render() {
     var q = input.value, r = find(q);
     list.textContent = ''; chips.textContent = ''; active = -1; input.removeAttribute('aria-activedescendant');
-    shown = r.hits.slice(0, LIMIT);
-    if (!items) return;
+    shown = [];
+    if (!items) { if (filters) filters.hidden = true; return; }
+    var counts = {}, hits = r.terms.length ? r.hits : items;
+    hits.forEach(function (o) { counts[o.kind] = (counts[o.kind] || 0) + 1; });
+    if (filter !== 'all' && !counts[filter] && r.terms.length && r.hits.length) filter = 'all';
+    choices(counts, r.terms.length ? r.hits.length : items.length);
+    var n = 0;
+    function add(parent, o) { shown.push(o); parent.appendChild(row(o, r.terms, n++)); }
     if (!r.terms.length) {
-      status.textContent = cats.length ? 'Categories' : '';
-      cats.slice().sort(function (a, b) { return a.title.localeCompare(b.title); }).forEach(function (c) { chips.appendChild(el('a', '', c.title)).href = c.url; });
-      input.setAttribute('aria-expanded', 'false');
+      input.setAttribute('aria-expanded', filter === 'all' ? 'false' : 'true');
+      if (filter === 'all') {
+        status.textContent = cats.length ? 'Categories' : '';
+        cats.slice().sort(function (a, b) { return a.title.localeCompare(b.title); }).forEach(function (c) { chips.appendChild(el('a', '', c.title)).href = c.url; });
+        return;
+      }
+      var every = all(filter);
+      status.textContent = every.length > LIMIT ? 'The first ' + LIMIT + ' of ' + every.length + ' ' + named(filter).toLowerCase() : '';
+      every.slice(0, LIMIT).forEach(function (o) { add(list, o); });
       return;
     }
-    var n = r.hits.length;
-    status.textContent = n ? (n === 1 ? '1 result' : (n > LIMIT ? 'Top ' + LIMIT + ' of ' + n + ' results' : n + ' results')) : 'Nothing found for “' + q.trim() + '”';
-    input.setAttribute('aria-expanded', n ? 'true' : 'false');
-    shown.forEach(function (o, i) {
-      var li = el('li'), a = el('a', 'dnui-search-hit'), main = el('span', 'dnui-search-main');
-      li.id = 'dnui-search-' + i; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
-      a.href = o.url; a.tabIndex = -1;
-      if (o.image) { var img = el('img', 'dnui-search-thumb'); img.src = o.image; img.alt = ''; img.loading = 'lazy'; a.appendChild(img); }
-      var kind = o.kind === 'page' ? 'Page' : o.kind === 'category' ? 'Category' + (o.count ? ' · ' + o.count + (o.count === 1 ? ' post' : ' posts') : '')
-        : [when(o.date)].concat(o.tags || []).filter(Boolean).join(' · ');
-      main.appendChild(el('span', 'dnui-search-kind', kind));
-      if (o.title) main.appendChild(marked(el('span', 'dnui-search-title'), o.title, r.terms));
-      if (o.text) main.appendChild(marked(el('span', 'dnui-search-snippet'), around(o, r.terms), r.terms));
-      a.appendChild(main); li.appendChild(a); list.appendChild(li);
+    var found = filter === 'all' ? r.hits : r.hits.filter(function (o) { return o.kind === filter; }), total = found.length;
+    status.textContent = total ? (total === 1 ? '1 result' : (total > LIMIT && filter !== 'all' ? 'Top ' + LIMIT + ' of ' + total + ' results' : total + ' results'))
+      : 'Nothing found for “' + q.trim() + '”' + (filter === 'all' ? '' : ' in ' + named(filter).toLowerCase());
+    input.setAttribute('aria-expanded', total ? 'true' : 'false');
+    if (filter !== 'all') { found.slice(0, LIMIT).forEach(function (o) { add(list, o); }); return; }
+    // All of them: in a group for each kind, the best first, a few of each.
+    var order = [], groups = {};
+    found.forEach(function (o) { if (!groups[o.kind]) { groups[o.kind] = []; order.push(o.kind); } groups[o.kind].push(o); });
+    order.forEach(function (k) {
+      var g = el('li', 'dnui-search-group'), head = el('p', 'dnui-search-group-title', named(k)), inner = el('ul');
+      g.setAttribute('role', 'group'); head.id = 'dnui-search-group-' + k; g.setAttribute('aria-labelledby', head.id);
+      inner.setAttribute('role', 'presentation');
+      g.appendChild(head); g.appendChild(inner); list.appendChild(g);
+      groups[k].slice(0, order.length > 1 ? EACH : LIMIT).forEach(function (o) { add(inner, o); });
+      if (order.length > 1 && groups[k].length > EACH) {
+        var more = el('li'), b = el('a', 'dnui-search-hit dnui-search-more', 'Show all ' + groups[k].length + ' ' + named(k).toLowerCase());
+        more.id = 'dnui-search-' + n++; more.setAttribute('role', 'option'); more.setAttribute('aria-selected', 'false');
+        b.href = '#'; b.tabIndex = -1;
+        b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); filter = k; render(); input.focus({ preventScroll: true }); });
+        more.appendChild(b); inner.appendChild(more);
+      }
     });
   }
   function build() {
@@ -145,27 +207,29 @@
     var close = el('button', 'dnui-search-close', 'Esc'); close.type = 'button'; close.setAttribute('aria-label', 'Close search');
     close.addEventListener('click', shut);
     field.appendChild(input); field.appendChild(close);
+    filters = el('div', 'dnui-search-filters'); filters.setAttribute('role', 'group'); filters.setAttribute('aria-label', 'Show'); filters.hidden = true;
     status = el('p', 'dnui-search-status'); status.setAttribute('aria-live', 'polite');
     list = el('ul', 'dnui-search-results'); list.id = 'dnui-search-results'; list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Results');
     chips = el('p', 'dnui-search-chips');
     body.appendChild(status); body.appendChild(list); body.appendChild(chips);
-    dlg.appendChild(field); dlg.appendChild(body);
+    dlg.appendChild(field); dlg.appendChild(filters); dlg.appendChild(body);
     input.addEventListener('input', render);
     // Esc closes, even from a search field (which would only clear itself).
     dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); shut(); } });
     input.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        if (shown.length) select(e.key === 'ArrowDown' ? (active + 1) % shown.length : (active <= 0 ? shown.length : active) - 1);
+        var n = rowsOf().length;
+        if (n) select(e.key === 'ArrowDown' ? (active + 1) % n : (active <= 0 ? n : active) - 1);
       } else if (e.key === 'Enter' && !e.isComposing) {
-        var row = list.children[active >= 0 ? active : 0];
+        var row = rowsOf()[active >= 0 ? active : 0];
         if (row) { e.preventDefault(); row.firstChild.click(); }
       }
     });
     // A result followed: the panel goes, then the page (in place or not).
     dlg.addEventListener('click', function (e) {
       if (e.target === dlg) { shut(); return; }
-      if (e.target.closest && e.target.closest('a[href]')) { followed = true; shut(); }
+      if (e.target.closest && e.target.closest('a[href]:not(.dnui-search-more)')) { followed = true; shut(); }
     });
     // On a phone: scrolling the results puts the keyboard away (so they
     // have the screen), once the finger lifts. Put away as the drag began,
@@ -230,6 +294,7 @@
     pin();
     if (window.visualViewport) { visualViewport.addEventListener('resize', fit); fit(); }
     input.focus(); input.select();
+    filter = 'all';
     render();
     if (!items) {
       status.textContent = 'Loading…';

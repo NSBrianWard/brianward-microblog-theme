@@ -89,6 +89,7 @@ static/dnui/navigate.js
 static/dnui/page-states.js
 static/dnui/scene.js
 static/dnui/search.json
+static/dnui/settings.js
 static/dnui/site-search.js
 static/dnui/site.css
 static/dnui/video-links.js

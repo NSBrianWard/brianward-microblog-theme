@@ -322,7 +322,7 @@
     frag.appendChild(style);
     return frag;
   }
-  function stackUp(old) {
+  function stackUp(old, lifted) {
     var top = 10;
     each(document.querySelectorAll('[data-dnui-shared]'), function (el) {
       var r = el.getBoundingClientRect();
@@ -331,6 +331,11 @@
     // Where it was: its top on the page, and how far down it was read.
     var y = window.scrollY, first = old.firstElementChild, at = first ? Math.round(first.getBoundingClientRect().top + y) : 0;
     var copy = old.cloneNode(true);
+    // The card that lifted off to become the item isn't in the list behind it.
+    if (lifted && old.contains(lifted)) {
+      var twin = copy.getElementsByTagName('*')[Array.prototype.indexOf.call(old.getElementsByTagName('*'), lifted)];
+      if (twin) twin.style.visibility = 'hidden';
+    }
     copy.removeAttribute('data-dnui-main');
     copy.removeAttribute('data-dnui-tint');
     // The copy takes the room the page did: each picture at the size it
@@ -602,10 +607,22 @@
   }
   // During a transition each shared block is a layer of its own, held
   // still while the page moves (sharedStillCSS).
+  // One hidden on a page (a header that waits for the landing to scroll
+  // away) isn't held there: it fades out going to that page, and in
+  // leaving it, rather than staying until the end and then going at once.
   function still(on) {
     sharedIn(document).forEach(function (el) {
-      el.style.viewTransitionName = on ? 'dnui-shared-' + el.getAttribute('data-dnui-shared') : '';
+      el.style.viewTransitionName = on && shows(el) ? 'dnui-shared-' + el.getAttribute('data-dnui-shared') : '';
     });
+  }
+  function shows(el) {
+    var how = { opacityProperty: true, visibilityProperty: true };
+    if (!el.checkVisibility) return true;
+    if (!el.checkVisibility(how)) return false;
+    var kids = el.children;
+    if (!kids.length) return true;
+    for (var i = 0; i < kids.length; i++) if (kids[i].checkVisibility(how)) return true;
+    return false;
   }
   function applyShared(doc, nextMain) {
     var live = {}, keep = {}, added = [];
@@ -815,7 +832,7 @@
         if (moving) still(true);
         // (Not in the list's copy behind: two of one name stop the transition.)
         if (card) card.style.removeProperty('view-transition-name');
-        var built = plan === 'stack' ? stackUp(leaving) : null;
+        var built = plan === 'stack' ? stackUp(leaving, card) : null;
         // The list coming forward again shows what it had shown: its
         // entrances don't play a second time.
         if (plan === 'unstack' && stack) {
@@ -830,12 +847,16 @@
         if (built) {
           unstack(true);
           stack = built;
-          if (cardBox) stack.card = { path: path(url), box: cardBox, radius: getComputedStyle(root).getPropertyValue('--dnui-grow-radius') || '22px' };
           document.body.appendChild(stack.el);
           stack.settle();
           root.classList.add('dnui-stacked');
           placeFront();
-          if (cardMark) line(cardMark, markIn(fresh, fresh.getBoundingClientRect()));
+          if (cardBox) {
+            var front = fresh.getBoundingClientRect(), page = markIn(fresh, front);
+            stack.card = { path: path(url), box: cardBox, mark: cardMark, front: front, page: page, q: Math.max(.4, Math.min(1.6, cardMark.w / page.w)),
+                           radius: getComputedStyle(root).getPropertyValue('--dnui-grow-radius').trim() || '22px' };
+            line(stack.card);
+          }
         } else if (plan !== 'restack') unstack(moving);
         shown = path(url);
         dropStyles(styles.wanted);
@@ -856,6 +877,8 @@
         root.style.scrollBehavior = smooth;
         if (!spot && y) hold(y);
         else if (spot && opens && !id) holdAt(spot);
+        // Named again now the page is in: what it hides, it hides.
+        if (moving) still(true);
       }
       function done() {
         root.removeAttribute('data-dnui-vt');
@@ -969,30 +992,41 @@
     var r = el.getBoundingClientRect();
     return r.width > 0 && r.width < innerWidth - 1 && r.bottom > 0 && r.top < innerHeight;
   }
-  // Where a card's or a page's first words are, from its top and middle.
+  // Where a card's or a page's first words are (from its top and middle)
+  // and how wide they run.
   function markIn(el, box) {
     var m = el.querySelector('h1, h2, h3, p');
-    if (!m) return null;
+    if (!m) return { x: -box.width / 2, y: 0, w: box.width };
     var r = m.getBoundingClientRect();
-    return { x: r.left - (box.left + box.width / 2), y: r.top - box.top };
+    return { x: r.left - (box.left + box.width / 2), y: r.top - box.top, w: r.width || box.width };
   }
-  // The card's words and the page's start in one place, and move apart
-  // together as the card grows: one thing changing, not two crossing.
-  function line(a, b) {
-    var sheet = document.getElementById('dnui-into');
-    if (!sheet) { sheet = document.createElement('style'); sheet.id = 'dnui-into'; document.head.appendChild(sheet); }
-    if (!b) { sheet.textContent = ''; return; }
-    var dx = Math.round(b.x - a.x), dy = Math.round(b.y - a.y);
-    sheet.textContent = '@keyframes dnui-vt-grow-new{from{object-position:calc(50% - ' + dx + 'px) ' + (-dy) + 'px}}'
-      + '@keyframes dnui-vt-grow-old{to{object-position:calc(50% + ' + dx + 'px) ' + dy + 'px}}';
+  function sheet() {
+    var el = document.getElementById('dnui-into');
+    if (!el) { el = document.createElement('style'); el.id = 'dnui-into'; document.head.appendChild(el); }
+    return el;
   }
-  // The page drawn going into a card's box on the screen.
+  // The card zooms into the page: each drawn at a scale that puts the
+  // card's words and the page's in one place, so it's one thing coming
+  // forward and growing, not two crossing.
+  function line(card) {
+    var c = card.box, f = card.front, a = card.mark, b = card.page, q = card.q;
+    var px = function (n) { return Math.round(n * 10) / 10 + 'px'; };
+    // The page, at the start: as small as the card's words are to its own.
+    var nw = f.width * q, nl = c.width / 2 + a.x - (f.width / 2 + b.x) * q, nt = a.y - b.y * q;
+    // The card, at the end: as large as the page's words are to its own.
+    var ow = c.width / q, ol = f.width / 2 + b.x - (c.width / 2 + a.x) / q, ot = b.y - a.y / q;
+    sheet().textContent = '@keyframes dnui-vt-grow-new{from{width:' + px(nw) + ';left:' + px(nl) + ';top:' + px(nt) + '}}'
+      + '@keyframes dnui-vt-grow-old{to{width:' + px(ow) + ';left:' + px(ol) + ';top:' + px(ot) + '}}';
+  }
+  // Back: the page zooms down into its card's box, the way it came.
   function into(card) {
-    var f = main.getBoundingClientRect(), c = card.box, sheet = document.getElementById('dnui-into');
-    if (!sheet) { sheet = document.createElement('style'); sheet.id = 'dnui-into'; document.head.appendChild(sheet); }
-    var px = function (n) { return Math.round(n) + 'px'; };
-    sheet.textContent = '@keyframes dnui-vt-into{70%{opacity:1}to{opacity:0;transform:translateY(' + px(c.top - f.top) + ');'
-      + 'clip-path:inset(0px ' + px(f.right - c.right) + ' calc(100% - ' + px(c.height) + ') ' + px(c.left - f.left) + ' round ' + card.radius + ')}}';
+    var f = main.getBoundingClientRect(), c = card.box, a = card.mark, b = card.page, k = card.q;
+    var px = function (n) { return Math.round(n * 10) / 10 + 'px'; };
+    var tx = c.left + c.width / 2 + a.x - f.left - k * (f.width / 2 + b.x), ty = c.top + a.y - f.top - k * b.y;
+    // The card's box, in the page's own measure.
+    var l = (c.left - f.left - tx) / k, t = (c.top - f.top - ty) / k, w = c.width / k, h = c.height / k;
+    sheet().textContent = '@keyframes dnui-vt-into{75%{opacity:1}to{opacity:0;transform:translate(' + px(tx) + ',' + px(ty) + ') scale(' + k.toFixed(4) + ');'
+      + 'clip-path:inset(' + px(t) + ' ' + px(f.width - l - w) + ' calc(100% - ' + px(t + h) + ') ' + px(l) + ' round ' + px(parseFloat(card.radius) / k) + ')}}';
     root.setAttribute('data-dnui-into', '');
   }
   function nameCard(c) {
