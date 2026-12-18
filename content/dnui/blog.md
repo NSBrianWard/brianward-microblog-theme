@@ -1,5 +1,5 @@
 ---
-title: "Brian Ward"
+title: ""
 url: "/blog/"
 type: "dnui"
 layout: "blog"

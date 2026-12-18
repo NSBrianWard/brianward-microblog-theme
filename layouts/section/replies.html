@@ -13,13 +13,13 @@
                     </header>
                     <article class="post-content">
                         <ul class="replies h-feed">
-                            {{ $dnuiPages10 := where $.Site.RegularPages "Type" "reply" }}
-                            {{ range $dnuiI10, $dnuiP10 := $dnuiPages10 }}
-                            <li class="h-entry reply"><p class="reply-meta"><a class="u-url reply-date" href="{{ $dnuiP10.RelPermalink }}"><time class="dt-published">{{ ($dnuiP10.Date.Format "Jan 2, 2006") }}</time></a>
-                              {{ if (index $dnuiP10.Params "reply_to_hostname") }}<span class="reply-to">In reply to <a class="u-in-reply-to" href="{{ (index $dnuiP10.Params "reply_to_url") }}">{{ (index $dnuiP10.Params "reply_to_hostname") }}</a></span>
+                            {{ $dnuiPages11 := where $.Site.RegularPages "Type" "reply" }}
+                            {{ range $dnuiI11, $dnuiP11 := $dnuiPages11 }}
+                            <li class="h-entry reply"><p class="reply-meta"><a class="u-url reply-date" href="{{ $dnuiP11.RelPermalink }}"><time class="dt-published">{{ ($dnuiP11.Date.Format "Jan 2, 2006") }}</time></a>
+                              {{ if (index $dnuiP11.Params "reply_to_hostname") }}<span class="reply-to">In reply to <a class="u-in-reply-to" href="{{ (index $dnuiP11.Params "reply_to_url") }}">{{ (index $dnuiP11.Params "reply_to_hostname") }}</a></span>
                               {{ end }}</p>
                               <div class="e-content" data-dnui-video-links="" data-dnui-lightbox="" data-dnui-link-cards="">
-                              {{ $dnuiP10.Content }}
+                              {{ $dnuiP11.Content }}
                               </div></li>
                             {{ end }}
                         </ul>

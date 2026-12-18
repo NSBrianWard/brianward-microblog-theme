@@ -6,16 +6,16 @@
                     </header>
                     <article class="post-content">
                         <div class="dnui-markdown">
-                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/links/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" .Content "part" "before") }}{{ end }}
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/links/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" (partial "dnui/page-html.html" .) "part" "before") }}{{ end }}
                         </div>
                         <ul>
-                            {{ $dnuiPages21 := slice }}
-                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/links/") "Type" "!=" "dnui") }}{{ $dnuiPages21 = partial "dnui/page-rows.html" (dict "content" .Content "rich" (slice "html")) }}{{ end }}
-                            {{ range $dnuiI21, $dnuiP21 := $dnuiPages21 }}
+                            {{ $dnuiPages22 := slice }}
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/links/") "Type" "!=" "dnui") }}{{ $dnuiPages22 = partial "dnui/page-rows.html" (dict "content" (partial "dnui/page-html.html" .) "rich" (slice "html")) }}{{ end }}
+                            {{ range $dnuiI22, $dnuiP22 := $dnuiPages22 }}
                             <li>
-                              {{ if (index $dnuiP21 "link") }}<a href="{{ with (index $dnuiP21 "link") }}{{ . }}{{ end }}">{{ with (index $dnuiP21 "title") }}{{ . }}{{ end }}</a>
+                              {{ if (index $dnuiP22 "link") }}<a href="{{ with (index $dnuiP22 "link") }}{{ . }}{{ end }}">{{ with (index $dnuiP22 "title") }}{{ . }}{{ end }}</a>
                               {{ end }}
-                              {{ if (index $dnuiP21 "html") }}<span>{{ with (index $dnuiP21 "html") }}{{ . | safeHTML }}{{ end }}</span>
+                              {{ if (index $dnuiP22 "html") }}<span>{{ with (index $dnuiP22 "html") }}{{ . | safeHTML }}{{ end }}</span>
                               {{ end }}</li>
                             {{ end }}
                         </ul>

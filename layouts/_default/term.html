@@ -13,35 +13,35 @@
                 </header>
                 <div class="home h-feed">
                     <ul class="post-list" data-dnui-view="{&quot;pageSize&quot;:25}">
-                        {{ $dnuiPages4 := where $.Pages "Type" "post" }}
-                        {{ range $dnuiI4, $dnuiP4 := $dnuiPages4 }}
-                        <li class="h-entry" data-dnui-reveal="up" data-dnui-row=""><a class="u-url" href="{{ $dnuiP4.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP4.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP4.Date.Format "Jan 2, 2006") }}</time></span></a>
+                        {{ $dnuiPages5 := where $.Pages "Type" "post" }}
+                        {{ range $dnuiI5, $dnuiP5 := $dnuiPages5 }}
+                        <li class="h-entry" data-dnui-reveal="up" data-dnui-row=""><a class="u-url" href="{{ $dnuiP5.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP5.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP5.Date.Format "Jan 2, 2006") }}</time></span></a>
                             <div class="e-content" data-dnui-video-links="" data-dnui-lightbox="" data-dnui-link-cards="">
-                              {{ if $dnuiP4.Title }}
-                              <h1 class="p-name">{{ $dnuiP4.Title }}</h1>
-                              {{ end }}{{ $dnuiP4.Content }}
-                              {{ $dnuiU5 := trim (string (index $dnuiP4.Params "youtube")) " " }}{{ $dnuiY5 := "" }}{{ $dnuiM5 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU5 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU5 1 }}{{ $dnuiY5 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU5 1 }}{{ $dnuiY5 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU5 }}{{ $dnuiY5 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU5 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU5 }}{{ with findRE `/[0-9]+` $dnuiU5 }}{{ $dnuiM5 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
-                              {{ if $dnuiY5 }}
-                              {{ if (index $dnuiP4.Params "youtube") }}
+                              {{ if $dnuiP5.Title }}
+                              <h1 class="p-name">{{ $dnuiP5.Title }}</h1>
+                              {{ end }}{{ $dnuiP5.Content }}
+                              {{ $dnuiU6 := trim (string (index $dnuiP5.Params "youtube")) " " }}{{ $dnuiY6 := "" }}{{ $dnuiM6 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU6 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU6 1 }}{{ $dnuiY6 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU6 1 }}{{ $dnuiY6 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU6 }}{{ $dnuiY6 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU6 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU6 }}{{ with findRE `/[0-9]+` $dnuiU6 }}{{ $dnuiM6 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
+                              {{ if $dnuiY6 }}
+                              {{ if (index $dnuiP5.Params "youtube") }}
                               <figure class="dnui-figure">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY5 }}?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/{{ $dnuiY5 }}/hqdefault.jpg" alt="" loading="lazy" />
+                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY6 }}?autoplay=1" data-dnui-title="Video">
+                              <img src="https://i.ytimg.com/vi/{{ $dnuiY6 }}/hqdefault.jpg" alt="" loading="lazy" />
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                               </div>
                               </figure>
                               {{ end }}
-                              {{ else if $dnuiM5 }}
-                              {{ if (index $dnuiP4.Params "youtube") }}
+                              {{ else if $dnuiM6 }}
+                              {{ if (index $dnuiP5.Params "youtube") }}
                               <figure class="dnui-figure">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM5 }}?autoplay=1" data-dnui-title="Video">
+                              <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM6 }}?autoplay=1" data-dnui-title="Video">
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                               </div>
                               </figure>
                               {{ end }}
                               {{ else }}
-                              {{ if (index $dnuiP4.Params "youtube") }}
+                              {{ if (index $dnuiP5.Params "youtube") }}
                               <figure class="dnui-figure">
-                              <video controls preload="metadata" src="{{ (index $dnuiP4.Params "youtube") }}"></video>
+                              <video controls preload="metadata" src="{{ (index $dnuiP5.Params "youtube") }}"></video>
                               </figure>
                               {{ end }}
                               {{ end }}

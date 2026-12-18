@@ -27,6 +27,8 @@ layouts/page/single.html
 layouts/partials/dnui/footer.html
 layouts/partials/dnui/head.html
 layouts/partials/dnui/header.html
+layouts/partials/dnui/page-front.html
+layouts/partials/dnui/page-html.html
 layouts/partials/dnui/page-rows.html
 layouts/partials/dnui/page-sections.html
 layouts/partials/dnui/page-slug.html

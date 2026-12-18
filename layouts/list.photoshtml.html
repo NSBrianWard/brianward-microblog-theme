@@ -9,12 +9,12 @@
 <div class="page-content">
             <div class="wrapper">
                 <div class="photos" style="--dnui-columns: 3; --dnui-gap: 10px; --dnui-ratio: 1" data-dnui-gallery="grid" data-dnui-autoplay="" data-dnui-controls="">
-                    {{ $dnuiPages8 := where $.Site.RegularPages "Type" "post" }}
-                    {{ $dnuiPages8 = where $dnuiPages8 "Params.photos" "!=" nil }}
-                    {{ range $dnuiI8, $dnuiP8 := $dnuiPages8 }}
-                    {{ range $dnuiJ9, $dnuiV9 := $dnuiP8.Params.photos }}
+                    {{ $dnuiPages9 := where $.Site.RegularPages "Type" "post" }}
+                    {{ $dnuiPages9 = where $dnuiPages9 "Params.photos" "!=" nil }}
+                    {{ range $dnuiI9, $dnuiP9 := $dnuiPages9 }}
+                    {{ range $dnuiJ10, $dnuiV10 := $dnuiP9.Params.photos }}
                     <figure data-dnui-reveal="zoom">
-                        <a href="{{ $dnuiP8.RelPermalink }}"><img src="{{ (printf "https://cdn.micro.blog/photos/600x/%s" (urlquery $dnuiV9)) }}" alt="" loading="lazy" /></a>
+                        <a href="{{ $dnuiP9.RelPermalink }}"><img src="{{ (printf "https://cdn.micro.blog/photos/600x/%s" (urlquery $dnuiV10)) }}" alt="" loading="lazy" /></a>
                     </figure>
                     {{ end }}
                     {{ end }}

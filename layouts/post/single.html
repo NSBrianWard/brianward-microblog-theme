@@ -17,20 +17,20 @@
                     </header>
                     <article class="post-content e-content" data-dnui-video-links="" data-dnui-lightbox="" data-dnui-link-cards="">
                         {{ $.Content }}
-                        {{ $dnuiU28 := trim (string (index $.Params "youtube")) " " }}{{ $dnuiY28 := "" }}{{ $dnuiM28 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU28 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU28 1 }}{{ $dnuiY28 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU28 1 }}{{ $dnuiY28 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU28 }}{{ $dnuiY28 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU28 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU28 }}{{ with findRE `/[0-9]+` $dnuiU28 }}{{ $dnuiM28 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
-                        {{ if $dnuiY28 }}
+                        {{ $dnuiU30 := trim (string (index $.Params "youtube")) " " }}{{ $dnuiY30 := "" }}{{ $dnuiM30 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU30 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU30 1 }}{{ $dnuiY30 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU30 1 }}{{ $dnuiY30 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU30 }}{{ $dnuiY30 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU30 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU30 }}{{ with findRE `/[0-9]+` $dnuiU30 }}{{ $dnuiM30 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
+                        {{ if $dnuiY30 }}
                         {{ if (index $.Params "youtube") }}
                         <figure class="dnui-figure">
-                            <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY28 }}?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/{{ $dnuiY28 }}/hqdefault.jpg" alt="" loading="lazy" />
+                            <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY30 }}?autoplay=1" data-dnui-title="Video">
+                              <img src="https://i.ytimg.com/vi/{{ $dnuiY30 }}/hqdefault.jpg" alt="" loading="lazy" />
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                             </div>
                         </figure>
                         {{ end }}
-                        {{ else if $dnuiM28 }}
+                        {{ else if $dnuiM30 }}
                         {{ if (index $.Params "youtube") }}
                         <figure class="dnui-figure">
-                            <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM28 }}?autoplay=1" data-dnui-title="Video">
+                            <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM30 }}?autoplay=1" data-dnui-title="Video">
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                             </div>
                         </figure>
@@ -47,8 +47,8 @@
                     <div class="post-categories" data-dnui-tm-pin="">
                         <hr />
                         <b>Categories:</b>
-                        {{ range $dnuiJ29, $dnuiV29 := $.Params.categories }}
-                        <p><a href="/categories/{{ (urlize $dnuiV29) }}/">{{ $dnuiV29 }}</a></p>
+                        {{ range $dnuiJ31, $dnuiV31 := $.Params.categories }}
+                        <p><a href="/categories/{{ (urlize $dnuiV31) }}/">{{ $dnuiV31 }}</a></p>
                         {{ end }}
                     </div>
                     {{ end }}

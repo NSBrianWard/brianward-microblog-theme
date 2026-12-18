@@ -18,8 +18,13 @@
     {{- range findRE `<a\s[^>]*>\s*<img[^>]*>\s*</a>` $body -}}{{- $free = replace $free . "" -}}{{- end -}}
     {{- $imageTags := findRE `<img[^>]*>` $free -}}
     {{- $images := slice -}}
+    {{- $chosen := "" -}}
     {{- range $imageTags -}}
-      {{- with findRE `\ssrc="[^"]*"` . 1 -}}{{- $images = $images | append (htmlUnescape (replaceRE `^\ssrc="|"$` "" (index . 0))) -}}{{- end -}}
+      {{- $isCover := findRE `(?i)\stitle="cover"` . 1 -}}
+      {{- with findRE `\ssrc="[^"]*"` . 1 -}}
+        {{- $src := htmlUnescape (replaceRE `^\ssrc="|"$` "" (index . 0)) -}}
+        {{- if $isCover -}}{{- if not $chosen -}}{{- $chosen = $src -}}{{- end -}}{{- else -}}{{- $images = $images | append $src -}}{{- end -}}
+      {{- end -}}
     {{- end -}}
     {{- $videos := slice -}}
     {{- range findRE `(?s)<iframe[^>]*>.*?</iframe>|<p>\s*(<a[^>]*>)?\s*https?://[^\s<]+\s*(</a>)?\s*</p>` $body -}}
@@ -37,7 +42,18 @@
     {{- range $imageTags -}}{{- $body = replace $body . "" -}}{{- end -}}
     {{- $body = replaceRE `<p>\s*</p>` "" $body -}}
     {{- $body = replaceRE `href="((?:https?://[^/"]+)?)/home/?(#[^"]*)?"` "href=\"${1}/${2}\"" $body -}}
-    {{- $rows = $rows | append (dict "title" $title "id" $id "body" (trim $body " \t\r\n") "images" $images "videos" $videos) -}}
+    {{- $cover := $chosen -}}
+    {{- if not $cover -}}{{- with $images -}}{{- $cover = index . 0 -}}{{- end -}}{{- end -}}
+    {{- if not $cover -}}
+      {{- range $videos -}}{{- if not $cover -}}
+        {{- $y := "" -}}
+        {{- if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` . 1 -}}
+          {{- with findRE `[?&]v=[A-Za-z0-9_-]+` . 1 -}}{{- $y = replaceRE `^[?&]v=` "" (index . 0) -}}{{- else -}}{{- with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` . 1 -}}{{- $y = replaceRE `^/(embed|shorts|live)/` "" (index . 0) -}}{{- end -}}{{- end -}}
+        {{- else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` . 1 -}}{{- $y = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" . -}}{{- end -}}
+        {{- with $y -}}{{- $cover = printf "https://i.ytimg.com/vi/%s/hqdefault.jpg" . -}}{{- end -}}
+      {{- end -}}{{- end -}}
+    {{- end -}}
+    {{- $rows = $rows | append (dict "title" $title "id" $id "body" (trim $body " \t\r\n") "images" $images "videos" $videos "cover" $cover) -}}
   {{- end -}}
 {{- end -}}
 {{- return $rows -}}

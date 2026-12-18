@@ -6,59 +6,59 @@
                     </header>
                     <article class="post-content">
                         <div class="dnui-markdown">
-                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/projects/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" .Content "part" "before" "sections" true) }}{{ end }}
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/projects/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" (partial "dnui/page-html.html" .) "part" "before" "sections" true) }}{{ end }}
                         </div>
                         <nav class="project-index" aria-label="Projects">
-                            {{ $dnuiPages11 := slice }}
-                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/projects/") "Type" "!=" "dnui") }}{{ $dnuiPages11 = partial "dnui/page-sections.html" (dict "content" .Content) }}{{ end }}
-                            {{ range $dnuiI11, $dnuiP11 := $dnuiPages11 }}
-                            <a class="project-tile" href="#{{ with (index $dnuiP11 "id") }}{{ . }}{{ end }}" data-dnui-tilt="5" data-dnui-sheen="" data-dnui-reveal="up"><span class="project-tile-fallback" aria-hidden="true"><span class="dnui-icon project-tile-icon" data-dnui-icon="package" aria-hidden="true">
+                            {{ $dnuiPages12 := slice }}
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/projects/") "Type" "!=" "dnui") }}{{ $dnuiPages12 = partial "dnui/page-sections.html" (dict "content" (partial "dnui/page-html.html" .)) }}{{ end }}
+                            {{ range $dnuiI12, $dnuiP12 := $dnuiPages12 }}
+                            <a class="project-tile" href="#{{ with (index $dnuiP12 "id") }}{{ . }}{{ end }}" data-dnui-tilt="5" data-dnui-sheen="" data-dnui-reveal="up"><span class="project-tile-fallback" aria-hidden="true"><span class="dnui-icon project-tile-icon" data-dnui-icon="package" aria-hidden="true">
                               <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" fill="currentColor" focusable="false" aria-hidden="true" viewBox="0 0 256 256">
                               <path d="M223.68,66.15,135.68,18a15.88,15.88,0,0,0-15.36,0l-88,48.17a16,16,0,0,0-8.32,14v95.64a16,16,0,0,0,8.32,14l88,48.17a15.88,15.88,0,0,0,15.36,0l88-48.17a16,16,0,0,0,8.32-14V80.18A16,16,0,0,0,223.68,66.15ZM128,32l80.34,44-29.77,16.3-80.35-44ZM128,120,47.66,76l33.9-18.56,80.34,44ZM40,90l80,43.78v85.79L40,175.82Zm176,85.78h0l-80,43.79V133.82l32-17.51V152a8,8,0,0,0,16,0V107.55L216,90v85.77Z"></path>
                               </svg></span></span>
-                              {{ if (index $dnuiP11 "cover") }}<img class="project-tile-backdrop" src="{{ with (index $dnuiP11 "cover") }}{{ . }}{{ end }}" alt="" aria-hidden="true" loading="lazy" onerror="this.remove()" />
+                              {{ if (index $dnuiP12 "cover") }}<img class="project-tile-backdrop" src="{{ with (index $dnuiP12 "cover") }}{{ . }}{{ end }}" alt="" aria-hidden="true" loading="lazy" onerror="this.remove()" />
                               {{ end }}
-                              {{ if (index $dnuiP11 "cover") }}<img class="project-tile-image" src="{{ with (index $dnuiP11 "cover") }}{{ . }}{{ end }}" alt="" loading="lazy" onerror="this.remove()" />
-                              {{ end }}<span class="project-tile-title">{{ with (index $dnuiP11 "title") }}{{ . }}{{ end }}</span></a>
+                              {{ if (index $dnuiP12 "cover") }}<img class="project-tile-image" src="{{ with (index $dnuiP12 "cover") }}{{ . }}{{ end }}" alt="" loading="lazy" onerror="this.remove()" />
+                              {{ end }}<span class="project-tile-title">{{ with (index $dnuiP12 "title") }}{{ . }}{{ end }}</span></a>
                             {{ end }}
                         </nav>
                         <div class="projects">
-                            {{ $dnuiPages12 := slice }}
-                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/projects/") "Type" "!=" "dnui") }}{{ $dnuiPages12 = partial "dnui/page-sections.html" (dict "content" .Content) }}{{ end }}
-                            {{ range $dnuiI12, $dnuiP12 := $dnuiPages12 }}
-                            <section id="{{ with (index $dnuiP12 "id") }}{{ . }}{{ end }}" class="project" data-dnui-reveal="up">
-                              <h3>{{ with (index $dnuiP12 "title") }}{{ . }}{{ end }}</h3>
+                            {{ $dnuiPages13 := slice }}
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/projects/") "Type" "!=" "dnui") }}{{ $dnuiPages13 = partial "dnui/page-sections.html" (dict "content" (partial "dnui/page-html.html" .)) }}{{ end }}
+                            {{ range $dnuiI13, $dnuiP13 := $dnuiPages13 }}
+                            <section id="{{ with (index $dnuiP13 "id") }}{{ . }}{{ end }}" class="project" data-dnui-reveal="up">
+                              <h3>{{ with (index $dnuiP13 "title") }}{{ . }}{{ end }}</h3>
                               <hr />
                               <div class="project-body">
-                              {{ with (index $dnuiP12 "body") }}{{ . | safeHTML }}{{ end }}
+                              {{ with (index $dnuiP13 "body") }}{{ . | safeHTML }}{{ end }}
                               </div>
-                              {{ if (index $dnuiP12 "images") }}
+                              {{ if (index $dnuiP13 "images") }}
                               <div class="img-gallery" style="--dnui-columns: 2; --dnui-gap: 12px; --dnui-ratio: auto" data-dnui-gallery="grid" data-dnui-autoplay="" data-dnui-controls="" data-dnui-lightbox="">
-                              {{ range $dnuiJ13, $dnuiV13 := (index $dnuiP12 "images") }}
+                              {{ range $dnuiJ14, $dnuiV14 := (index $dnuiP13 "images") }}
                               <figure data-dnui-reveal="zoom">
-                              <img src="{{ $dnuiV13 }}" alt="" />
+                              <img src="{{ $dnuiV14 }}" alt="" />
                               </figure>
                               {{ end }}
                               </div>
                               {{ end }}
-                              {{ range $dnuiJ14, $dnuiV14 := (index $dnuiP12 "videos") }}
-                              {{ $dnuiU15 := trim (string $dnuiV14) " " }}{{ $dnuiY15 := "" }}{{ $dnuiM15 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU15 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU15 1 }}{{ $dnuiY15 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU15 1 }}{{ $dnuiY15 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU15 }}{{ $dnuiY15 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU15 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU15 }}{{ with findRE `/[0-9]+` $dnuiU15 }}{{ $dnuiM15 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
-                              {{ if $dnuiY15 }}
+                              {{ range $dnuiJ15, $dnuiV15 := (index $dnuiP13 "videos") }}
+                              {{ $dnuiU16 := trim (string $dnuiV15) " " }}{{ $dnuiY16 := "" }}{{ $dnuiM16 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU16 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU16 1 }}{{ $dnuiY16 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU16 1 }}{{ $dnuiY16 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU16 }}{{ $dnuiY16 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU16 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU16 }}{{ with findRE `/[0-9]+` $dnuiU16 }}{{ $dnuiM16 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
+                              {{ if $dnuiY16 }}
                               <figure class="dnui-figure">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY15 }}?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/{{ $dnuiY15 }}/hqdefault.jpg" alt="" loading="lazy" />
+                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY16 }}?autoplay=1" data-dnui-title="Video">
+                              <img src="https://i.ytimg.com/vi/{{ $dnuiY16 }}/hqdefault.jpg" alt="" loading="lazy" />
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                               </div>
                               </figure>
-                              {{ else if $dnuiM15 }}
+                              {{ else if $dnuiM16 }}
                               <figure class="dnui-figure">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM15 }}?autoplay=1" data-dnui-title="Video">
+                              <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM16 }}?autoplay=1" data-dnui-title="Video">
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                               </div>
                               </figure>
                               {{ else }}
                               <figure class="dnui-figure">
-                              <video controls preload="metadata" src="{{ $dnuiV14 }}"></video>
+                              <video controls preload="metadata" src="{{ $dnuiV15 }}"></video>
                               </figure>
                               {{ end }}
                               {{ end }}

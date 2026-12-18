@@ -6,7 +6,7 @@
                     </header>
                     <article class="post-content">
                         <div class="dnui-markdown">
-                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/colophon/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" .Content "part" "all") }}{{ end }}
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/colophon/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" (partial "dnui/page-html.html" .) "part" "all") }}{{ end }}
                         </div>
                     </article>
                 </div>
