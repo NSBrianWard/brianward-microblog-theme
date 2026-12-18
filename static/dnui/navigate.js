@@ -526,6 +526,7 @@
         root.style.setProperty('--dnui-tm-back-top', (topOf() + 8) + 'px');
       }
       if (stack.tm.arrows) root.style.setProperty('--dnui-tm-arrows-w', stack.tm.arrows.offsetWidth + 'px');
+      railMore(stack.tm);
       pin();
     } else root.style.removeProperty('--dnui-front-h');
   }
@@ -1500,11 +1501,20 @@
   function isPicked(tm, p) {
     return p ? (tm.picked || []).some(function (t) { return t.path === p; }) : !(tm.picked || []).length;
   }
+  // More categories above or below the column's edges: that edge fades.
+  function railMore(tm) {
+    var l = tm && tm.catsList;
+    if (!l) return;
+    var vertical = getComputedStyle(l).display !== 'contents';
+    l.classList.toggle('dnui-more-above', vertical && l.scrollTop > 1);
+    l.classList.toggle('dnui-more-below', vertical && l.scrollTop + l.clientHeight < l.scrollHeight - 1);
+  }
   function markTerms(tm) {
     if (tm.cats) each(tm.cats.querySelectorAll('button[data-path]'), function (b) {
       var on = isPicked(tm, b.getAttribute('data-path') || '');
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      if (on && b.scrollIntoView && tm.cats.scrollWidth > tm.cats.clientWidth) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+      var list = tm.catsList;
+      if (on && b.scrollIntoView && (tm.cats.scrollWidth > tm.cats.clientWidth || (list && list.scrollHeight > list.clientHeight + 1))) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     });
     // The item's own category links: chosen ones marked, each with a way to
     // its page.
@@ -1555,6 +1565,10 @@
       var said = document.createElement('span');
       said.id = 'dnui-tm-picked'; said.hidden = true; said.textContent = 'Showing';
       tm.cats.appendChild(said);
+      var chips = tm.catsList = document.createElement('div');
+      chips.className = 'dnui-tm-cats-list';
+      chips.addEventListener('scroll', function () { railMore(tm); }, { passive: true });
+      tm.cats.appendChild(chips);
       [{ name: 'All', path: '' }].concat(list).forEach(function (t) {
         var chip = document.createElement('span'), b = document.createElement('button');
         chip.className = 'dnui-tm-cat';
@@ -1583,7 +1597,7 @@
           chip.classList.add('dnui-tm-cat-opens');
           chip.appendChild(o);
         }
-        tm.cats.appendChild(chip);
+        chips.appendChild(chip);
       });
       markTerms(tm);
       if (guessed) { root.classList.add('dnui-tm-has-cats'); refitSoon(0); }
