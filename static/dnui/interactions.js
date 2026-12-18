@@ -104,6 +104,16 @@
     ]);
   }
   function enter(el) {
+    // A page settling on a section it opened at shows what comes into view
+    // at once: no blank moment while the page above it takes its room.
+    if (window.__dnuiSettling) {
+      el.style.transition = 'none';
+      el.classList.remove('dnui-waiting');
+      el.classList.add('dnui-in');
+      void el.offsetWidth;
+      requestAnimationFrame(function () { el.style.transition = ''; });
+      return;
+    }
     var now = Date.now(), delay = Math.max(0, Math.min(queue - now, 600));
     queue = Math.max(queue, now) + 70;
     el.classList.add('dnui-entering');

@@ -334,6 +334,18 @@
   }
   // The stacks of items left for other pages, by their place in history.
   var parked = {}, refreshing = false, entering = null;
+  // When the latest run of wheel events began. A trackpad's flick and its
+  // coasting are one run: it dwindles, with no long gap. A fresh push
+  // (a step up in speed) or a pause of most of a second starts another.
+  // By when each event happened, not when it's handled: a page being
+  // swapped in keeps them waiting, and they then come all at once.
+  var wheelAt = -1e9, wheelRun = -1e9, wheelSpeed = 0, steeredAt = 0;
+  function now() { return window.performance ? performance.now() : Date.now(); }
+  window.addEventListener('wheel', function (e) {
+    var at = e.timeStamp || now(), speed = Math.abs(e.deltaY) + Math.abs(e.deltaX);
+    if (at - wheelAt > 800 || speed > wheelSpeed * 1.5 + 4) wheelRun = at;
+    wheelAt = at; wheelSpeed = speed;
+  }, { passive: true, capture: true });
   // The page listing every category (/categories/): the stack of items
   // instead, every post, newest in front, All chosen.
   function termIndexOf(u) {
@@ -907,11 +919,24 @@
   // seconds), until the visitor scrolls themselves.
   function holdAt(el) {
     steer();
-    var start = Date.now(), until = start + 1500, mine = false, kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
-    function moved() { mine = true; }
-    kinds.forEach(function (k) { window.addEventListener(k, moved, { once: true, passive: true }); });
+    var start = Date.now(), began = now(), until = start + 1500, mine = false, kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    // A scroll still coasting from before (the search's list flicked just
+    // before a result was chosen) isn't the visitor's own, and doesn't move
+    // this page either, even once the hold is over, until it stops.
+    function moved(e) {
+      if (e.type === 'wheel' && wheelRun <= began) { if (e.cancelable) e.preventDefault(); return; }
+      mine = true;
+      window.removeEventListener('wheel', moved);
+    }
+    kinds.forEach(function (k) { window.addEventListener(k, moved, { passive: k !== 'wheel' }); });
+    // (Entrances come in at once meanwhile, rather than fading in late.)
+    var mark = window.__dnuiSettling = {};
     (function again() {
-      if (mine || Date.now() > until) { kinds.forEach(function (k) { window.removeEventListener(k, moved); }); return; }
+      if (mine || Date.now() > until) {
+        kinds.forEach(function (k) { if (k !== 'wheel') window.removeEventListener(k, moved); });
+        if (window.__dnuiSettling === mark) window.__dnuiSettling = null;
+        return;
+      }
       var off = Math.round(el.getBoundingClientRect().top - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0));
       if (Math.abs(off) > 1) {
         var smooth = root.style.scrollBehavior;
@@ -2129,8 +2154,8 @@
   // a step for Back), so a reload, a link shared or Back from a post comes
   // to the part that was showing. Not while the router scrolls itself.
   var ticking = false;
-  function steer() { steering = Date.now() + 2500; }
-  function letSteer() { steering = 0; }
+  function steer() { steering = Date.now() + 2500; steeredAt = now(); }
+  function letSteer(e) { if (e && e.type === 'wheel' && wheelRun <= steeredAt) return; steering = 0; }
   ['wheel', 'touchstart', 'keydown'].forEach(function (k) { window.addEventListener(k, letSteer, { passive: true }); });
   window.addEventListener('scrollend', function () { if (steering) setTimeout(letSteer, 50); });
   function follow() {
