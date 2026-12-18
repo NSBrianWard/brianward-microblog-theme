@@ -40,7 +40,7 @@
 <script src="/dnui/interactions.js"></script>
 <script src="/dnui/site-search.js"></script>
 <script src="/dnui/settings.js"></script>
-{{ if true }}<!-- dnui-debug rel={{ .RelPermalink }} title={{ .Title }} kind={{ .Kind }} type={{ .Type }} layout={{ .Layout }} section={{ .Section }} file={{ with .File }}{{ .Path }}{{ end }} params={{ .Params | jsonify }} outputs={{ range .OutputFormats }}{{ .Name }},{{ end }} -->{{ end }}
+<template data-dnui-debug="rel={{ .RelPermalink }} title={{ .Title }} kind={{ .Kind }} type={{ .Type }} layout={{ .Layout }} section={{ .Section }} file={{ with .File }}{{ .Path }}{{ end }} params={{ .Params | jsonify }} outputs={{ range .OutputFormats }}{{ .Name }},{{ end }}"></template>
 </body>
 </html>
 {{ end }}
