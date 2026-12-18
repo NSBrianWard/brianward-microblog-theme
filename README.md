@@ -1,6 +1,6 @@
 # Brian Ward Theme for Micro.blog
 
-Exported from DukeNukemUI (File ▸ Export ▸ Micro.blog Theme…), version 1.0.169.
+Exported from DukeNukemUI (File ▸ Export ▸ Micro.blog Theme…), version 1.0.171.
 Export again to update it: DukeNukemUI raises the version in `plugin.json`
 whenever something changed, which is how Micro.blog knows to update it.
 
@@ -50,6 +50,7 @@ DukeNukemUI doesn't publish the theme. To use it:
 
 ## Not carried over
 
+- /projects/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Projects data.
 - /music/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Music data.
 - /favorites/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Favorites data.
 - /links/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Links data.

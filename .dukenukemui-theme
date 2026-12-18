@@ -1,6 +1,5 @@
 README.md
 content/dnui/blog.md
-content/dnui/projects.md
 layouts/404.html
 layouts/_default/baseof.html
 layouts/_default/list.html
@@ -29,6 +28,7 @@ layouts/partials/dnui/footer.html
 layouts/partials/dnui/head.html
 layouts/partials/dnui/header.html
 layouts/partials/dnui/page-rows.html
+layouts/partials/dnui/page-sections.html
 layouts/partials/dnui/page-slug.html
 layouts/partials/dnui/page-words.html
 layouts/partials/dnui/pages/blog/main.html

@@ -9,26 +9,26 @@
                             {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/favorites/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" .Content "part" "before") }}{{ end }}
                         </div>
                         <div class="favorites">
-                            {{ $dnuiPages13 := slice }}
-                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/favorites/") "Type" "!=" "dnui") }}{{ $dnuiPages13 = partial "dnui/page-rows.html" (dict "content" .Content "rich" (slice "")) }}{{ end }}
-                            {{ range $dnuiI13, $dnuiP13 := $dnuiPages13 }}
-                            {{ $dnuiU14 := trim (string (index $dnuiP13 "video")) " " }}{{ $dnuiY14 := "" }}{{ $dnuiM14 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU14 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU14 1 }}{{ $dnuiY14 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU14 1 }}{{ $dnuiY14 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU14 }}{{ $dnuiY14 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU14 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU14 }}{{ with findRE `/[0-9]+` $dnuiU14 }}{{ $dnuiM14 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
-                            {{ if $dnuiY14 }}
+                            {{ $dnuiPages18 := slice }}
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/favorites/") "Type" "!=" "dnui") }}{{ $dnuiPages18 = partial "dnui/page-rows.html" (dict "content" .Content "rich" (slice "")) }}{{ end }}
+                            {{ range $dnuiI18, $dnuiP18 := $dnuiPages18 }}
+                            {{ $dnuiU19 := trim (string (index $dnuiP18 "video")) " " }}{{ $dnuiY19 := "" }}{{ $dnuiM19 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU19 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU19 1 }}{{ $dnuiY19 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU19 1 }}{{ $dnuiY19 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU19 }}{{ $dnuiY19 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU19 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU19 }}{{ with findRE `/[0-9]+` $dnuiU19 }}{{ $dnuiM19 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
+                            {{ if $dnuiY19 }}
                             <figure class="dnui-figure" data-dnui-reveal="up">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY14 }}?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/{{ $dnuiY14 }}/hqdefault.jpg" alt="" loading="lazy" />
+                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY19 }}?autoplay=1" data-dnui-title="Video">
+                              <img src="https://i.ytimg.com/vi/{{ $dnuiY19 }}/hqdefault.jpg" alt="" loading="lazy" />
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                               </div>
                             </figure>
-                            {{ else if $dnuiM14 }}
+                            {{ else if $dnuiM19 }}
                             <figure class="dnui-figure" data-dnui-reveal="up">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM14 }}?autoplay=1" data-dnui-title="Video">
+                              <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM19 }}?autoplay=1" data-dnui-title="Video">
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                               </div>
                             </figure>
                             {{ else }}
                             <figure class="dnui-figure" data-dnui-reveal="up">
-                              <video controls preload="metadata" src="{{ with (index $dnuiP13 "video") }}{{ . }}{{ end }}"></video>
+                              <video controls preload="metadata" src="{{ with (index $dnuiP18 "video") }}{{ . }}{{ end }}"></video>
                             </figure>
                             {{ end }}
                             {{ end }}

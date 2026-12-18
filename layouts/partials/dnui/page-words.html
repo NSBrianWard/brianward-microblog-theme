@@ -1,3 +1,16 @@
+{{- if .sections -}}
+  {{- $c := string .content -}}
+{{- $level := "" -}}
+{{- range slice "1" "2" "3" -}}
+  {{- if and (eq $level "") (findRE (printf `<h%s[\s>]` .) $c 1) -}}{{- $level = . -}}{{- end -}}
+{{- end -}}
+  {{- if ne .part "after" -}}
+    {{- if $level -}}
+      {{- $c = index (split (replaceRE (printf `(?s)(<h%s[\s>].*?</h%s>)` $level $level) "<!--dnui-section-->$1" $c) "<!--dnui-section-->") 0 -}}
+    {{- end -}}
+    {{- $c | safeHTML -}}
+  {{- end -}}
+{{- else -}}
 {{- $c := string .content -}}
 {{- $table := `(?s)<table[^>]*>.*?</table>` -}}
 {{- $first := findRE $table $c 1 -}}
@@ -12,3 +25,5 @@
   {{- $c = "" -}}
 {{- end -}}
 {{- replaceRE $table "" $c | safeHTML -}}
+
+{{- end -}}
