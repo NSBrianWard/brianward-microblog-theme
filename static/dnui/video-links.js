@@ -63,6 +63,8 @@
     each((root || document).querySelectorAll('.dnui-lite[data-dnui-embed*="vimeo"]'), vimeoPoster);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { start(); }); else start();
+  // (At once when a page is swapped in, so it arrives with its players.)
+  document.addEventListener('dnui:viewswap', function (e) { start(e.target); });
   document.addEventListener('dnui:viewadded', function (e) { start(e.target); });
   document.addEventListener('dnui:viewshow', function () { start(); });
 })();

@@ -322,12 +322,17 @@
     frag.appendChild(style);
     return frag;
   }
-  function stackUp(old, lifted, light) {
+  // Below a bar fixed at the top of the window, if there is one.
+  function topOf() {
     var top = 10;
     each(document.querySelectorAll('[data-dnui-shared]'), function (el) {
       var r = el.getBoundingClientRect();
       if (r.top <= 1 && r.bottom > 0 && r.bottom < innerHeight / 3) top = Math.max(top, Math.round(r.bottom) + 10);
     });
+    return top;
+  }
+  function stackUp(old, lifted, light) {
+    var top = topOf();
     // Where it was: its top on the page, and how far down it was read.
     var y = window.scrollY, first = old.firstElementChild, at = first ? Math.round(first.getBoundingClientRect().top + y) : 0;
     // Stepping through its items, the list itself isn't shown behind them:
@@ -812,7 +817,9 @@
         // Paging through a section: no transition, it's the same place.
         else if (fromList && fromList === toList) style = 'none';
         // An item from a list: stacked in front of it.
-        else if (fromList && !toList) plan = style = 'stack';
+        // (Not from a link on the list that isn't in one of its cards: a
+        // photo in a gallery opens as any page does, a card swapped in.)
+        else if (fromList && !toList && !(fromLink && !from && main.contains(fromLink))) plan = style = 'stack';
         // Back to the list behind: the item goes, the list comes forward.
         else if (stack && (to === stack.path || stack.places.indexOf(to) >= 0)) plan = style = 'unstack';
         // An item from an item: the front card changes, the stack stays.
@@ -912,6 +919,7 @@
         // states are in (built before them, its layers showed the wrong
         // lines through the transition, then jumped once it settled).
         if (built && stack.tm) layers();
+        if (plan === 'unstack') intoCard(fresh);
         if (typeof lining !== 'undefined' && lining) {
           var front = fresh.getBoundingClientRect(), page = markIn(fresh, front);
           stack.card = { path: path(url), box: cardBox, mark: cardMark, front: front, page: page, q: Math.max(.4, Math.min(1.6, cardMark.w / page.w)),
@@ -928,6 +936,7 @@
         root.removeAttribute('data-dnui-grow');
         root.style.removeProperty('--dnui-grow-radius');
         root.removeAttribute('data-dnui-into');
+        intoing = null;
         root.style.removeProperty('--dnui-cards-field'); root.style.removeProperty('--dnui-cards-shadow');
         if (moving) { moving = false; still(false); }
         if (stack && stack.tm) settleTimeline();
@@ -1072,15 +1081,39 @@
       + 'html[data-dnui-grow]::view-transition-image-pair(dnui-front){transform-origin:' + px(cx + c.width / 2) + ' ' + px(cy + c.height / 2) + '}';
   }
   // Back: the page zooms down into its card's box, the way it came.
+  // The page as it is now (its words may have moved since it opened: an
+  // embed drawn, a picture loaded); the card where the list has it once
+  // it's back (intoCard, from the swap), falling back on where it was.
+  var intoing = null;
   function into(card) {
-    var f = main.getBoundingClientRect(), c = card.box, a = card.mark, b = card.page, k = card.q;
+    var f = main.getBoundingClientRect();
+    intoing = { f: f, b: markIn(main, f), path: card.path };
+    intoFrames(card.box, card.mark, card.radius);
+    root.setAttribute('data-dnui-into', '');
+  }
+  function intoFrames(c, a, radius) {
+    var f = intoing.f, b = intoing.b, k = Math.max(.4, Math.min(1.6, a.w / b.w));
     var px = function (n) { return Math.round(n * 10) / 10 + 'px'; };
     var tx = c.left + c.width / 2 + a.x - f.left - k * (f.width / 2 + b.x), ty = c.top + a.y - f.top - k * b.y;
     // The card's box, in the page's own measure.
     var l = (c.left - f.left - tx) / k, t = (c.top - f.top - ty) / k, w = c.width / k, h = c.height / k;
-    sheet().textContent = '@keyframes dnui-vt-into{75%{opacity:1}to{opacity:0;transform:translate(' + px(tx) + ',' + px(ty) + ') scale(' + k.toFixed(4) + ');'
-      + 'clip-path:inset(' + px(t) + ' ' + px(f.width - l - w) + ' calc(100% - ' + px(t + h) + ') ' + px(l) + ' round ' + px(parseFloat(card.radius) / k) + ')}}';
-    root.setAttribute('data-dnui-into', '');
+    sheet().textContent = '@keyframes dnui-vt-into{70%{opacity:1}to{opacity:0;transform:translate(' + px(tx) + ',' + px(ty) + ') scale(' + k.toFixed(4) + ');'
+      + 'clip-path:inset(' + px(t) + ' ' + px(f.width - l - w) + ' calc(100% - ' + px(t + h) + ') ' + px(l) + ' round ' + px((parseFloat(radius) || 22) / k) + ')}}';
+  }
+  function intoCard(fresh) {
+    if (!intoing) return;
+    var found = null;
+    each(fresh.querySelectorAll('a[href]'), function (x) {
+      if (found || path(new URL(x.href, location.href)) !== intoing.path) return;
+      var c = x.closest('li, article');
+      while (c && c.parentElement && c.parentElement.closest('li, article') && fresh.contains(c.parentElement.closest('li, article'))) c = c.parentElement.closest('li, article');
+      if (c && fresh.contains(c) && c !== fresh) found = c;
+    });
+    if (found && inSight(found)) {
+      var r = found.getBoundingClientRect();
+      intoFrames(r, markIn(found, r), getComputedStyle(found).borderTopLeftRadius);
+    }
+    intoing = null;
   }
   function nameCard(c) {
     c.style.setProperty('view-transition-name', 'dnui-front');
@@ -1203,6 +1236,47 @@
     document.body.appendChild(tm.el);
     document.body.appendChild(tm.arrows);
     layers();
+  }
+  // Light or dark chosen, or the window resized, while the items stand
+  // stacked: the stack takes the page's new colours and size, every layer
+  // of it, not only the item in front. (Again once a colour change that
+  // eases has finished.)
+  var refitting = 0;
+  function refit() {
+    if (!stack || !stack.tm || !stack.tm.el) return;
+    if (root.hasAttribute('data-dnui-vt')) { refitSoon(120); return; }
+    var gaps = depths();
+    stack.tm.depth = gaps.reduce(function (a, b) { return a + b; }, 0) + 6;
+    stack.top = topOf();
+    // The page's own colours, read with the stack's field off (read
+    // through it, each refit would darken the field again).
+    root.setAttribute('data-dnui-own-colour', '');
+    look(stack.top);
+    root.removeAttribute('data-dnui-own-colour');
+    placeFront();
+    layers();
+    if (stack.tm.draw) stack.tm.draw();
+  }
+  function refitSoon(ms) {
+    clearTimeout(refitting);
+    refitting = setTimeout(refit, ms);
+  }
+  var lastWidth = innerWidth;
+  window.addEventListener('resize', function () {
+    if (!stack || !stack.tm) return;
+    refitSoon(innerWidth !== lastWidth ? 60 : 150);
+    lastWidth = innerWidth;
+  });
+  function schemeChanged() {
+    if (!stack || !stack.tm) return;
+    requestAnimationFrame(refit);
+    setTimeout(refit, 450);
+    setTimeout(refit, 900);
+  }
+  new MutationObserver(schemeChanged).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-color-scheme', 'data-dnui-scheme'] });
+  if (window.matchMedia) {
+    var dark = matchMedia('(prefers-color-scheme: dark)');
+    if (dark.addEventListener) dark.addEventListener('change', schemeChanged); else if (dark.addListener) dark.addListener(schemeChanged);
   }
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || e.defaultPrevented || !stack || !stack.tm || root.hasAttribute('data-dnui-vt')) return;

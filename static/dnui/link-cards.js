@@ -108,6 +108,10 @@
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { start(); }); else start();
+  // At once when a page is swapped in, before it's pictured: the cards
+  // (from what's kept of the services' answers) are there as it arrives,
+  // not drawn in under the visitor after.
+  document.addEventListener('dnui:viewswap', function (e) { start(e.target); });
   document.addEventListener('dnui:viewadded', function (e) { start(e.target); });
   document.addEventListener('dnui:viewshow', function () { start(); });
 })();
