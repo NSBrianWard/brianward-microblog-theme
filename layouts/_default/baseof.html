@@ -40,7 +40,7 @@
 <script src="/dnui/interactions.js"></script>
 <script src="/dnui/site-search.js"></script>
 <script src="/dnui/settings.js"></script>
-{{ if in (slice "/photos/" "/archive/") .RelPermalink }}<!-- dnui-debug kind={{ .Kind }} type={{ .Type }} layout={{ .Layout }} section={{ .Section }} file={{ with .File }}{{ .Path }}{{ end }} params={{ .Params | jsonify }} outputs={{ range .OutputFormats }}{{ .Name }},{{ end }} -->{{ end }}
+{{ if true }}<!-- dnui-debug rel={{ .RelPermalink }} title={{ .Title }} kind={{ .Kind }} type={{ .Type }} layout={{ .Layout }} section={{ .Section }} file={{ with .File }}{{ .Path }}{{ end }} params={{ .Params | jsonify }} outputs={{ range .OutputFormats }}{{ .Name }},{{ end }} -->{{ end }}
 </body>
 </html>
 {{ end }}
