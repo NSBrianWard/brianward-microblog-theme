@@ -1,0 +1,54 @@
+{{ define "title" }}{{ site.Title }} - Photos{{ end }}
+{{ define "head" }}
+<link rel="stylesheet" href="https://use.typekit.net/ddm5ywz.css" />
+<script>(function(){var d=document.documentElement,k='dnui-theme',q=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');function kept(){try{var s=localStorage.getItem(k);return s==='light'||s==='dark'||s==='auto'?s:null}catch(e){return null}}function apply(){var s=kept()||'auto';if(s==='auto')d.setAttribute('data-theme',q&&q.matches?'dark':'light');else if(s)d.setAttribute('data-theme',s);else d.removeAttribute('data-theme')}apply();function now(){return d.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}function mark(){var c=kept()||'auto';Array.prototype.forEach.call(document.querySelectorAll('[data-dnui-theme-switch]'),function(b){var v=b.getAttribute('data-dnui-theme-switch');b.setAttribute('aria-pressed',(v==='light'||v==='dark'||v==='auto'?c===v:now()==='dark')?'true':'false')})}if(q){var f=function(){if((kept()||'auto')==='auto'){apply();mark()}};q.addEventListener?q.addEventListener('change',f):q.addListener&&q.addListener(f)}document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-dnui-theme-switch]');if(!b)return;var v=b.getAttribute('data-dnui-theme-switch');if(v!=='light'&&v!=='dark'&&v!=='auto')v=now()==='dark'?'light':'dark';try{localStorage.setItem(k,v)}catch(x){}if(v==='auto'&&!q)d.removeAttribute('data-theme');apply();mark()});document.addEventListener('DOMContentLoaded',mark);document.addEventListener('dnui:viewshow',mark)})();</script>
+<script>(function(d){d.classList.add('dnui-reveals');setTimeout(function(){if(!window.__dnuiReveals)d.classList.remove('dnui-reveals')},4000)})(document.documentElement)</script>
+<link rel="stylesheet" href="/dnui/site.css" />
+{{ end }}
+{{ define "main" }}
+<div class="page-content">
+            <div class="wrapper">
+                <div class="photos" style="--dnui-columns: 3; --dnui-gap: 10px; --dnui-ratio: 1" data-dnui-gallery="grid" data-dnui-autoplay="" data-dnui-controls="">
+                    {{ $dnuiPages9 := where $.Site.RegularPages "Type" "post" }}
+                    {{ $dnuiPages9 = where $dnuiPages9 "Params.photos" "!=" nil }}
+                    {{ range $dnuiI9, $dnuiP9 := $dnuiPages9 }}
+                    {{ range $dnuiJ10, $dnuiV10 := $dnuiP9.Params.photos }}
+                    <figure data-dnui-reveal="zoom">
+                        <a href="{{ $dnuiP9.RelPermalink }}"><img src="{{ (printf "https://cdn.micro.blog/photos/600x/%s" (urlquery $dnuiV10)) }}" alt="" loading="lazy" /></a>
+                    </figure>
+                    {{ end }}
+                    {{ end }}
+                </div>
+            </div>
+        </div>
+        
+        <script>(function () {
+  if (window.__dnuiStudio) return;
+  window.__dnuiStudio = true;
+  function waiting() {
+    return Array.prototype.filter.call(document.querySelectorAll('video'), function (video) {
+      var src = video.getAttribute('src') || '';
+      return src.indexOf('.m3u8') >= 0 && !video.__dnuiHls && !video.canPlayType('application/vnd.apple.mpegurl');
+    });
+  }
+  function play(videos) {
+    videos.forEach(function (video) {
+      video.__dnuiHls = true;
+      if (window.Hls && Hls.isSupported()) { var hls = new Hls(); hls.loadSource(video.getAttribute('src')); hls.attachMedia(video); }
+    });
+  }
+  var loading = null;
+  function check() {
+    var videos = waiting();
+    if (!videos.length) return;
+    if (window.Hls) { play(videos); return; }
+    if (loading) return;
+    loading = document.createElement('script');
+    loading.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
+    loading.onload = function () { play(waiting()); };
+    document.head.appendChild(loading);
+  }
+  check();
+  document.addEventListener('dnui:viewshow', check);
+})();</script>
+{{ end }}

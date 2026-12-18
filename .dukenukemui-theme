@@ -6,6 +6,7 @@ layouts/_default/list.html
 layouts/_default/single.html
 layouts/_default/term.html
 layouts/_default/terms.html
+layouts/archive/single.html
 layouts/dnui/blog.html
 layouts/dnui/blogroll.html
 layouts/dnui/burgers.html
@@ -71,6 +72,7 @@ layouts/partials/dnui/pages/social/head.html
 layouts/partials/dnui/pages/social/main.html
 layouts/partials/dnui/pages/social/title.html
 layouts/partials/dnui/shared-style.html
+layouts/photos/single.html
 layouts/post/single.html
 layouts/reply/single.html
 layouts/section/replies.html
