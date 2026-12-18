@@ -168,6 +168,7 @@
       if (mine !== asked) return;
       if (value) { root.style.setProperty('--dnui-tint', value); root.setAttribute('data-dnui-tinted', ''); }
       else { root.style.removeProperty('--dnui-tint'); root.removeAttribute('data-dnui-tinted'); }
+      try { root.dispatchEvent(new CustomEvent('dnui:tinted')); } catch (_) {}
       glow(picture);
     });
   }
@@ -424,17 +425,30 @@
     look(top);
     return { path: shown, places: Object.keys(places(old)), el: behind, top: top, y: y, settle: settle };
   }
+  // (Whether the page looked dark when last read, for the arrows' ink.)
+  var looksDark = false;
   function look(top) {
-    var glow = cardGlow(), dark = glow !== '';
-    // The list keeps the colour it had; the item, a fresh page, takes the
-    // site's own background (a scroll-driven one has moved on by now).
-    var own = getComputedStyle(root).getPropertyValue('--color-bg').trim(), was = pageColour();
+    // The page's own colours, whether it's opening or already stacked, in
+    // light or dark: the same every time (read with the field off, and
+    // without its easing or a scroll-driven change).
+    // (Settings, open over it, draws the page on a sheet, the window's own
+    // background put aside for it meanwhile: read past that too.)
+    var aside = document.querySelector('.dnui-settings-sheet') ? [root, document.body].map(function (el) {
+      var k = [el, el.style.getPropertyValue('background'), el.style.getPropertyPriority('background')];
+      el.style.removeProperty('background');
+      return k;
+    }) : [];
+    root.setAttribute('data-dnui-own-colour', '');
+    var glow = cardGlow(), dark = looksDark = glow !== '';
+    var own = getComputedStyle(root).getPropertyValue('--color-bg').trim(), was = pageColour(), field = cardField();
+    root.removeAttribute('data-dnui-own-colour');
+    aside.forEach(function (k) { if (k[1]) k[0].style.setProperty('background', k[1], k[2]); });
     root.style.setProperty('--dnui-behind-bg', was || 'Canvas');
     root.style.setProperty('--dnui-page', own || was || 'Canvas');
     root.style.setProperty('--dnui-behind-top', top + 'px');
     root.style.setProperty('--dnui-behind-sy', Math.max(.86, Math.min(.98, (innerHeight - top + 1) / innerHeight)).toFixed(4));
     root.style.setProperty('--dnui-behind-filter', dark ? 'brightness(.62)' : 'brightness(.86)');
-    root.style.setProperty('--dnui-stack-field', cardField() || 'color-mix(in oklab,Canvas 86%,CanvasText)');
+    root.style.setProperty('--dnui-stack-field', field || 'color-mix(in oklab,Canvas 86%,CanvasText)');
     root.style.setProperty('--dnui-stack-shadow', glow || '0 -10px 40px -12px rgb(0 0 0/.3),0 -2px 10px rgb(0 0 0/.08)');
   }
   // The item's card starts a little below the list's, whether the header
@@ -1322,16 +1336,21 @@
     var gaps = depths();
     stack.tm.depth = gaps.reduce(function (a, b) { return a + b; }, 0) + 6;
     stack.top = topOf();
-    // The page's own colours, read with the stack's field off (read
-    // through it, each refit would darken the field again).
-    root.setAttribute('data-dnui-own-colour', '');
+    // (The page's own colours again: look() reads them with the field off,
+    // or each refit would darken it.)
     look(stack.top);
-    root.removeAttribute('data-dnui-own-colour');
     placeFront();
     layers();
     tintRGB();
     if (stack.tm.draw) stack.tm.draw();
   }
+  // A stack's colours follow the page's tint once it's chosen (it comes a
+  // moment after the item, and differs from the list's).
+  root.addEventListener('dnui:tinted', function () {
+    if (!stack) return;
+    if (stack.tm) refitSoon(root.hasAttribute('data-dnui-vt') ? 120 : 0);
+    else if (!root.hasAttribute('data-dnui-vt')) look(stack.top);
+  });
   function refitSoon(ms) {
     clearTimeout(refitting);
     refitting = setTimeout(refit, ms);
@@ -1642,7 +1661,7 @@
   // every item (not each one's tint): silver on a dark page, graphite on a
   // light one, or the site's own (--dnui-tm-arrow-colour).
   function tintRGB() {
-    var own = getComputedStyle(root).getPropertyValue('--dnui-tm-arrow-colour').trim(), dark = cardGlow() !== '', rgb;
+    var own = getComputedStyle(root).getPropertyValue('--dnui-tm-arrow-colour').trim(), dark = looksDark, rgb;
     if (own) {
       var x = document.createElement('canvas').getContext('2d');
       x.fillStyle = own;
