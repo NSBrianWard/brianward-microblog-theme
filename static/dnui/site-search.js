@@ -189,6 +189,7 @@
   }
   function render() {
     var q = input.value, r = find(q);
+    if (input.parentNode) input.parentNode.classList.toggle('dnui-search-typed', !!q);
     list.textContent = ''; chips.textContent = ''; active = -1; input.removeAttribute('aria-activedescendant');
     shown = [];
     if (!items) { if (filters) filters.hidden = true; return; }
@@ -198,6 +199,34 @@
     choices(counts, r.terms.length ? r.hits.length : items.length);
     var n = 0;
     function add(parent, o) { shown.push(o); parent.appendChild(row(o, r.terms, n++)); }
+    // A long list a pageful at a time: the next ones follow as the end
+    // comes into sight, or from Show More (clicked, or chosen with Enter).
+    function page(parent, rest) {
+      rest.slice(0, LIMIT).forEach(function (o) { add(parent, o); });
+      rest = rest.slice(LIMIT);
+      if (!rest.length) return;
+      var li = el('li'), b = el('a', 'dnui-search-hit dnui-search-more dnui-search-next', 'Show ' + Math.min(LIMIT, rest.length) + ' more'), io = null;
+      li.id = 'dnui-search-' + n++; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
+      b.href = '#'; b.tabIndex = -1;
+      function next(e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        if (io) io.disconnect();
+        if (!li.parentNode) return;
+        var was = li.getAttribute('aria-selected') === 'true', at = Array.prototype.indexOf.call(rowsOf(), li);
+        li.remove();
+        page(parent, rest);
+        // (Chosen from the keyboard: the first of the new ones is.)
+        if (was && at >= 0) select(at);
+        if (e) input.focus({ preventScroll: true });
+      }
+      b.addEventListener('click', next);
+      li.appendChild(b); parent.appendChild(li);
+      var scroller = list.closest('.dnui-search-body');
+      if (window.IntersectionObserver && scroller) {
+        io = new IntersectionObserver(function (es) { if (es.some(function (x) { return x.isIntersecting; })) next(); }, { root: scroller, rootMargin: '0px 0px 240px 0px' });
+        io.observe(li);
+      }
+    }
     status.classList.remove('dnui-search-quiet');
     if (!r.terms.length) {
       input.setAttribute('aria-expanded', filter === 'all' ? 'false' : 'true');
@@ -207,16 +236,16 @@
         return;
       }
       var every = all(filter);
-      status.textContent = every.length > LIMIT ? 'The first ' + LIMIT + ' of ' + every.length + ' ' + named(filter).toLowerCase() : '';
-      every.slice(0, LIMIT).forEach(function (o) { add(list, o); });
+      status.textContent = every.length > LIMIT ? every.length + ' ' + named(filter).toLowerCase() : '';
+      page(list, every);
       return;
     }
     var found = filter === 'all' ? r.hits : r.hits.filter(function (o) { return o.kind === filter; }), total = found.length;
-    status.textContent = total ? (total === 1 ? '1 result' : (total > LIMIT && filter !== 'all' ? 'Top ' + LIMIT + ' of ' + total + ' results' : total + ' results'))
+    status.textContent = total ? (total === 1 ? '1 result' : total + ' results')
       : 'Nothing found for “' + q.trim() + '”' + (filter === 'all' ? '' : ' in ' + named(filter).toLowerCase());
     status.classList.toggle('dnui-search-quiet', total > 0);
     input.setAttribute('aria-expanded', total ? 'true' : 'false');
-    if (filter !== 'all') { found.slice(0, LIMIT).forEach(function (o) { add(list, o); }); return; }
+    if (filter !== 'all') { page(list, found); return; }
     // All of them: in a group for each kind, the best first, a few of each.
     var order = [], groups = {};
     found.forEach(function (o) { if (!groups[o.kind]) { groups[o.kind] = []; order.push(o.kind); } groups[o.kind].push(o); });
@@ -225,7 +254,7 @@
       g.setAttribute('role', 'group'); head.id = 'dnui-search-group-' + k; g.setAttribute('aria-labelledby', head.id);
       inner.setAttribute('role', 'presentation');
       g.appendChild(head); g.appendChild(inner); list.appendChild(g);
-      groups[k].slice(0, order.length > 1 ? EACH : LIMIT).forEach(function (o) { add(inner, o); });
+      if (order.length > 1) groups[k].slice(0, EACH).forEach(function (o) { add(inner, o); }); else page(inner, groups[k]);
       if (order.length > 1 && groups[k].length > EACH) {
         var more = el('li'), b = el('a', 'dnui-search-hit dnui-search-more', 'Show all ' + groups[k].length + ' ' + named(k).toLowerCase());
         more.id = 'dnui-search-' + n++; more.setAttribute('role', 'option'); more.setAttribute('aria-selected', 'false');
@@ -241,12 +270,21 @@
     dlg.setAttribute('data-dnui-swap', '');
     dlg.setAttribute('aria-label', 'Search');
     var field = el('div', 'dnui-search-field'), body = el('div', 'dnui-search-body');
-    field.innerHTML = '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></svg>';
+    // The magnifier, until something's typed: then a way to clear it.
+    var lead = el('span', 'dnui-search-lead'), clear = el('button', 'dnui-search-clear');
+    lead.innerHTML = '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></svg>';
+    clear.type = 'button'; clear.setAttribute('aria-label', 'Clear search');
+    clear.innerHTML = '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm37.66,130.34a8,8,0,0,1-11.32,11.32L128,139.31l-26.34,26.35a8,8,0,0,1-11.32-11.32L116.69,128,90.34,101.66a8,8,0,0,1,11.32-11.32L128,116.69l26.34-26.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
+    clear.addEventListener('click', function () { input.value = ''; render(); input.focus({ preventScroll: true }); });
+    lead.appendChild(clear);
+    field.appendChild(lead);
     input = el('input', 'dnui-search-input');
     input.type = 'search'; input.placeholder = 'Search'; input.autocomplete = 'off'; input.spellcheck = false;
     input.setAttribute('role', 'combobox'); input.setAttribute('aria-label', 'Search'); input.setAttribute('aria-autocomplete', 'list');
     input.setAttribute('aria-controls', 'dnui-search-results'); input.setAttribute('aria-expanded', 'false');
-    var close = el('button', 'dnui-search-close', 'Esc'); close.type = 'button'; close.setAttribute('aria-label', 'Close search');
+    // Close (Esc too).
+    var close = el('button', 'dnui-search-close'); close.type = 'button'; close.setAttribute('aria-label', 'Close search'); close.title = 'Close (Esc)';
+    close.innerHTML = '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg>';
     close.addEventListener('click', shut);
     field.appendChild(input); field.appendChild(close);
     filters = el('div', 'dnui-search-filters'); filters.setAttribute('role', 'group'); filters.setAttribute('aria-label', 'Show'); filters.hidden = true;

@@ -1621,7 +1621,8 @@
     q.then(function (q) { return kind ? enough(q, 3, 12) : q; }).then(function (q) { return seek(q, here.path, keep ? 6 : 0); }).then(function (q) {
       if (!stack || stack.tm !== tm || tm.asked !== asked) return;
       tm.cats.removeAttribute('aria-busy');
-      if (!q.items.length) return;
+      if (!q.items.length) { nothing(tm, terms, kind); return; }
+      nothing(tm, null);
       if (!terms.length) tm.all = null;
       var at = indexIn(q, here.path);
       tm.items = q.items; tm.next = q.next; tm.prev = q.prev;
@@ -1654,6 +1655,33 @@
     }, function () {
       if (tm.asked === asked && tm.cats) tm.cats.removeAttribute('aria-busy');
     });
+  }
+  // Nothing of the categories (or kind) chosen: the card says so, in
+  // place of the item that was in front, the ones behind and the arrows
+  // away until something else is chosen. (Null: the stack again.)
+  function nothing(tm, terms, kind) {
+    if (tm.none) { tm.none.remove(); tm.none = null; }
+    root.classList.toggle('dnui-tm-nothing', !!terms);
+    if (!terms) return;
+    var names = terms.map(function (t) { return t.name || decodeURIComponent(t.path.split('/').slice(-2)[0]); });
+    var what = kind === 'article' ? 'No articles' : kind === 'post' ? 'No posts' : 'Nothing';
+    var note = tm.none = document.createElement('div');
+    note.className = 'dnui-tm-none';
+    note.setAttribute('role', 'status');
+    var head = document.createElement('p'), more = document.createElement('p');
+    head.className = 'dnui-tm-none-title';
+    head.textContent = what + (names.length ? ' in ' : ' here yet');
+    // (Named as the column names them.)
+    names.forEach(function (n, i) {
+      if (i) head.appendChild(document.createTextNode(' or '));
+      var name = document.createElement('span');
+      name.className = 'dnui-tm-none-name';
+      name.textContent = n;
+      head.appendChild(name);
+    });
+    more.textContent = 'Choose another ' + (names.length ? 'category' : 'kind') + ', or All.';
+    note.appendChild(head); note.appendChild(more);
+    main.insertBefore(note, main.firstChild);
   }
   function isPicked(tm, p) {
     return p ? (tm.picked || []).some(function (t) { return t.path === p; }) : !(tm.picked || []).length;
@@ -1900,6 +1928,7 @@
     var tm = stack && stack.tm;
     if (!tm) return;
     tm.el.remove(); tm.arrows.remove(); if (tm.back) tm.back.remove(); if (tm.cats) tm.cats.remove();
+    nothing(tm, null);
     stack.tm = null;
     root.classList.remove('dnui-tm-on');
     root.classList.remove('dnui-tm-has-cats');
@@ -2012,7 +2041,7 @@
   // the next goes on from there, however many clicks ahead.
   function stepBy(n) {
     var tm = stack && stack.tm;
-    if (!tm) return;
+    if (!tm || tm.none) return;
     var base = tm.queued != null ? tm.queued : tm.target != null ? tm.target : tm.at, j = base + n;
     if (!tm.items[j]) {
       var way = n > 0 ? 'next' : 'prev';

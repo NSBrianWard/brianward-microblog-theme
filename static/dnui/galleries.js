@@ -8,6 +8,18 @@
     });
   }
   function imageOf(item) { return item.tagName === 'IMG' ? item : item.querySelector('img'); }
+  // The photo at full size, where the page shows a smaller copy: one it
+  // names (data-dnui-full), the picture its link goes to, or the one a
+  // copy from Micro.blog's photo service is of.
+  function fullOf(img, item) {
+    var own = img.getAttribute('data-dnui-full');
+    if (own) return new URL(own, location.href).href;
+    var a = item.tagName === 'A' ? item : img.closest && img.closest('a[href]');
+    if (a && /\.(jpe?g|png|gif|webp|avif|heic)(\?|$)/i.test(a.getAttribute('href') || '')) return a.href;
+    var m = /^https:\/\/cdn\.micro\.blog\/photos\/[^\/]+\/(https?%3A.+)$/i.exec(img.currentSrc || img.src);
+    if (m) try { return decodeURIComponent(m[1]); } catch (_) {}
+    return '';
+  }
   // The link a photo is in, when it goes to a page (not to the picture itself).
   function pageLinkOf(item) {
     var a = item.tagName === 'A' ? item : (item.querySelector && item.querySelector('a[href]'));
@@ -133,6 +145,10 @@
       var image = document.createElement('img');
       var original = imageOf(item);
       image.src = original.currentSrc || original.src; image.alt = original.alt || '';
+      // (Shown at once as the page has it; the full-size one swapped in
+      // once it's read, for the photo showing and the ones beside it.)
+      var full = fullOf(original, item);
+      if (full && full !== image.src) image.setAttribute('data-dnui-full-src', full);
       f.appendChild(image);
       stage.appendChild(f);
       return f;
@@ -160,7 +176,16 @@
     // its bars from the page, and the page behind doesn't scroll.
     document.documentElement.classList.add('dnui-viewing');
     var before = document.activeElement;
+    function sharpen(k) {
+      var im = slides[k] && slides[k].querySelector('img[data-dnui-full-src]');
+      if (!im) return;
+      var url = im.getAttribute('data-dnui-full-src'), big = new Image();
+      im.removeAttribute('data-dnui-full-src');
+      big.onload = function () { im.src = url; };
+      big.src = url;
+    }
     var p = player(g, function () { return slides; }, function (n) {
+      sharpen(n); sharpen(n + 1); sharpen(n - 1);
       count.textContent = (n + 1) + ' / ' + slides.length;
       caption.textContent = captionOf(items[n]);
       var to = pageLinkOf(items[n]);
