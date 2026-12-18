@@ -5,24 +5,29 @@
                         <h1 class="post-title">Burgers</h1>
                     </header>
                     <article class="post-content">
-                        <p>Cheeseburgers have been <a href="https://www.leschicommunitycouncil.org/single-post/the-lost-leschi-burger" rel="noopener">a thing</a> in my family for a long time. 🍔</p>
+                        <div class="dnui-markdown">
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/burgers/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" .Content "part" "before") }}{{ end }}
+                        </div>
                         <ul class="burgers">
-                            <h3 class="dnui-data-group" data-dnui-group-heading="">Multi-National</h3>
-                            <li class="burger" data-dnui-row=""><span>Burger King</span><span class="stars"> ★★★</span></li>
-                            <li class="burger" data-dnui-row=""><span>McDonald’s</span><span class="stars"> ★★★</span></li>
-                            <li class="burger" data-dnui-row=""><span>Red Robin</span><span class="stars"> ★</span></li>
-                            <h3 class="dnui-data-group" data-dnui-group-heading="">California</h3>
-                            <li class="burger" data-dnui-row=""><span>Gordon Biersch</span><span class="stars"> ★★★★</span></li>
-                            <h3 class="dnui-data-group" data-dnui-group-heading="">Hawaii</h3>
-                            <li class="burger" data-dnui-row=""><span>Kenji Burger</span><span class="stars"> ★★★★</span></li>
-                            <h3 class="dnui-data-group" data-dnui-group-heading="">Washington</h3>
-                            <li class="burger" data-dnui-row=""><span>Dick’s Drive-In</span><span class="stars"> ★★★★★</span><small class="burger-note">Order: Dick’s Deluxe, fries, a Coca Cola (or a chocolate milkshake).</small></li>
-                            <li class="burger" data-dnui-row=""><a href="https://www.leschicommunitycouncil.org/single-post/hit-the-road-get-this-burger">Fall City Roadhouse</a><span class="stars"> ★★★★★</span></li>
-                            <li class="burger" data-dnui-row=""><span>Heyday</span><span class="stars"> ★★★★★</span></li>
-                            <li class="burger" data-dnui-row=""><span>Nordstrom Grill</span><span class="stars"> ★★★★</span></li>
-                            <li class="burger" data-dnui-row=""><span>Yardhouse</span><span class="stars"> ★★★</span></li>
+                            {{ $dnuiPages18 := slice }}
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/burgers/") "Type" "!=" "dnui") }}{{ $dnuiPages18 = partial "dnui/page-rows.html" (dict "content" .Content "rich" (slice "")) }}{{ end }}
+                            {{ $dnuiK18 := slice }}{{ range $dnuiPages18 }}{{ if not (in $dnuiK18 (index . "area")) }}{{ $dnuiK18 = $dnuiK18 | append (index . "area") }}{{ end }}{{ end }}
+                            {{ range $dnuiK18 }}
+                            <h3 class="dnui-data-group">{{ with . }}{{ . }}{{ else }}Other{{ end }}</h3>
+                            {{ range $dnuiI18, $dnuiP18 := where $dnuiPages18 "area" . }}
+                            <li class="burger">
+                              {{ if (index $dnuiP18 "link") }}<a href="{{ with (index $dnuiP18 "link") }}{{ . }}{{ end }}">{{ with (index $dnuiP18 "name") }}{{ . }}{{ end }}</a>
+                              {{ end }}
+                              {{ if (not (index $dnuiP18 "link")) }}<span>{{ with (index $dnuiP18 "name") }}{{ . }}{{ end }}</span>
+                              {{ end }}<span class="stars"> {{ with (index $dnuiP18 "rating") }}{{ . }}{{ end }}</span>
+                              {{ if (index $dnuiP18 "note") }}<small class="burger-note">{{ with (index $dnuiP18 "note") }}{{ . }}{{ end }}</small>
+                              {{ end }}</li>
+                            {{ end }}
+                            {{ end }}
                         </ul>
-                        <p>A nascent work in progress inspired by <a href="https://burgerdigest.com" rel="noopener">Burger Digest</a>.</p>
+                        <div class="dnui-markdown">
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/burgers/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" .Content "part" "after") }}{{ end }}
+                        </div>
                     </article>
                 </div>
             </div>

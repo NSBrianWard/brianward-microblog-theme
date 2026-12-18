@@ -1,6 +1,6 @@
 # Brian Ward Theme for Micro.blog
 
-Exported from DukeNukemUI (File ▸ Export ▸ Micro.blog Theme…), version 1.0.165.
+Exported from DukeNukemUI (File ▸ Export ▸ Micro.blog Theme…), version 1.0.168.
 Export again to update it: DukeNukemUI raises the version in `plugin.json`
 whenever something changed, which is how Micro.blog knows to update it.
 
@@ -40,5 +40,21 @@ DukeNukemUI doesn't publish the theme. To use it:
    theme's content: make each page in Micro.blog instead (Pages ▸ New
    Page, titled so its address matches, such as Projects for
    `/projects/`), and the theme gives it its design.
+   A page whose words and rows come from Micro.blog (a Micro.blog Page
+   in the project's data) has no page in the theme either way: make it
+   in Micro.blog with the Markdown from the project, and edit it there.
+   The theme reads its words and its first table as the blog builds,
+   so a change to it needs no new export.
 4. Later exports raise the version; push them and Micro.blog updates the
    plug-in.
+
+## Not carried over
+
+- /music/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Music data.
+- /favorites/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Favorites data.
+- /links/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Links data.
+- /blogroll/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Blogroll data.
+- /social/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Social data.
+- /burgers/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Burgers data.
+- /colophon/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Colophon data.
+- /sitemap/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Site Map data.

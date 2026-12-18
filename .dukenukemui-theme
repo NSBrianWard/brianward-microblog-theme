@@ -1,14 +1,6 @@
 README.md
 content/dnui/blog.md
-content/dnui/blogroll.md
-content/dnui/burgers.md
-content/dnui/colophon.md
-content/dnui/favorites.md
-content/dnui/links.md
-content/dnui/music.md
 content/dnui/projects.md
-content/dnui/sitemap.md
-content/dnui/social.md
 layouts/404.html
 layouts/_default/baseof.html
 layouts/_default/list.html
@@ -36,7 +28,9 @@ layouts/page/single.html
 layouts/partials/dnui/footer.html
 layouts/partials/dnui/head.html
 layouts/partials/dnui/header.html
+layouts/partials/dnui/page-rows.html
 layouts/partials/dnui/page-slug.html
+layouts/partials/dnui/page-words.html
 layouts/partials/dnui/pages/blog/main.html
 layouts/partials/dnui/pages/blogroll/description.html
 layouts/partials/dnui/pages/blogroll/head.html

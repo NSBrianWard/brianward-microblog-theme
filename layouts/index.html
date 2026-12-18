@@ -111,10 +111,30 @@
                               {{ if $dnuiP1.Title }}
                               <h1 class="p-name">{{ $dnuiP1.Title }}</h1>
                               {{ end }}{{ $dnuiP1.Content }}
+                              {{ $dnuiU2 := trim (string (index $dnuiP1.Params "youtube")) " " }}{{ $dnuiY2 := "" }}{{ $dnuiM2 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU2 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU2 1 }}{{ $dnuiY2 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU2 1 }}{{ $dnuiY2 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU2 }}{{ $dnuiY2 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU2 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU2 }}{{ with findRE `/[0-9]+` $dnuiU2 }}{{ $dnuiM2 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
+                              {{ if $dnuiY2 }}
+                              {{ if (index $dnuiP1.Params "youtube") }}
+                              <figure class="dnui-figure">
+                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY2 }}?autoplay=1" data-dnui-title="Video">
+                              <img src="https://i.ytimg.com/vi/{{ $dnuiY2 }}/hqdefault.jpg" alt="" loading="lazy" />
+                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
+                              </div>
+                              </figure>
+                              {{ end }}
+                              {{ else if $dnuiM2 }}
+                              {{ if (index $dnuiP1.Params "youtube") }}
+                              <figure class="dnui-figure">
+                              <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM2 }}?autoplay=1" data-dnui-title="Video">
+                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
+                              </div>
+                              </figure>
+                              {{ end }}
+                              {{ else }}
                               {{ if (index $dnuiP1.Params "youtube") }}
                               <figure class="dnui-figure">
                               <video controls preload="metadata" src="{{ (index $dnuiP1.Params "youtube") }}"></video>
                               </figure>
+                              {{ end }}
                               {{ end }}
                             </div></li>
                         {{ end }}

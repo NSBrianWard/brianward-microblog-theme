@@ -1,0 +1,14 @@
+{{- $c := string .content -}}
+{{- $table := `(?s)<table[^>]*>.*?</table>` -}}
+{{- $first := findRE $table $c 1 -}}
+{{- if and $first (ne .part "all") -}}
+  {{- $pieces := split $c (index $first 0) -}}
+  {{- if eq .part "before" -}}
+    {{- $c = index $pieces 0 -}}
+  {{- else -}}
+    {{- $c = delimit (after 1 $pieces) (index $first 0) -}}
+  {{- end -}}
+{{- else if eq .part "after" -}}
+  {{- $c = "" -}}
+{{- end -}}
+{{- replaceRE $table "" $c | safeHTML -}}

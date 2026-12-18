@@ -5,129 +5,33 @@
                         <h1 class="post-title">Favorites</h1>
                     </header>
                     <article class="post-content">
-                        <p>These are some videos I think are just pretty interesting. They might span the gamut from profound to plain zany. </p>
-                        <p></p> If you've made it this far, you can also check out my 
-                        <a href="/links/">links</a> page.
+                        <div class="dnui-markdown">
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/favorites/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" .Content "part" "before") }}{{ end }}
+                        </div>
                         <div class="favorites">
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/xKu2de0yCJI?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/xKu2de0yCJI/hqdefault.jpg" alt="" loading="lazy" />
+                            {{ $dnuiPages13 := slice }}
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/favorites/") "Type" "!=" "dnui") }}{{ $dnuiPages13 = partial "dnui/page-rows.html" (dict "content" .Content "rich" (slice "")) }}{{ end }}
+                            {{ range $dnuiI13, $dnuiP13 := $dnuiPages13 }}
+                            {{ $dnuiU14 := trim (string (index $dnuiP13 "video")) " " }}{{ $dnuiY14 := "" }}{{ $dnuiM14 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU14 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU14 1 }}{{ $dnuiY14 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU14 1 }}{{ $dnuiY14 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU14 }}{{ $dnuiY14 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU14 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU14 }}{{ with findRE `/[0-9]+` $dnuiU14 }}{{ $dnuiM14 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
+                            {{ if $dnuiY14 }}
+                            <figure class="dnui-figure" data-dnui-reveal="up">
+                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY14 }}?autoplay=1" data-dnui-title="Video">
+                              <img src="https://i.ytimg.com/vi/{{ $dnuiY14 }}/hqdefault.jpg" alt="" loading="lazy" />
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                               </div>
                             </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/2nm47PFALc8?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/2nm47PFALc8/hqdefault.jpg" alt="" loading="lazy" />
+                            {{ else if $dnuiM14 }}
+                            <figure class="dnui-figure" data-dnui-reveal="up">
+                              <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM14 }}?autoplay=1" data-dnui-title="Video">
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                               </div>
                             </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/tc4ROCJYbm0?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/tc4ROCJYbm0/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
+                            {{ else }}
+                            <figure class="dnui-figure" data-dnui-reveal="up">
+                              <video controls preload="metadata" src="{{ with (index $dnuiP13 "video") }}{{ . }}{{ end }}"></video>
                             </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/M0zgj2p7Ww4?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/M0zgj2p7Ww4/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/xJzYRgmnJrE?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/xJzYRgmnJrE/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/Q1lL-hXO27Q?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/Q1lL-hXO27Q/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/ZmWOtf4Ziso?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/ZmWOtf4Ziso/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/Nrg9VVkZQb4?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/Nrg9VVkZQb4/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/welKoeoK6zI?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/welKoeoK6zI/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/4gHNVNRQTJg?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/4gHNVNRQTJg/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/Gk-9Fd2mEnI?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/Gk-9Fd2mEnI/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/rf5o5liZxnA?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/rf5o5liZxnA/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/m2hAMU3SDpE?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/m2hAMU3SDpE/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/QhhFQ-3w5tE?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/QhhFQ-3w5tE/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/IW7Rqwwth84?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/IW7Rqwwth84/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/dHrVGk0WwYM?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/dHrVGk0WwYM/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/MnrJzXM7a6o?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/MnrJzXM7a6o/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/wvhW8cp15tk?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/wvhW8cp15tk/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/PUv66718DII?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/PUv66718DII/hqdefault.jpg" alt="" loading="lazy" />
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
-                            <figure class="dnui-figure" data-dnui-row="">
-                              <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/91393694?autoplay=1" data-dnui-title="Video">
-                              <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
-                              </div>
-                            </figure>
+                            {{ end }}
+                            {{ end }}
                         </div>
                     </article>
                 </div>
@@ -163,5 +67,6 @@
   check();
   document.addEventListener('dnui:viewshow', check);
 })();</script>
+        
         <script src="/dnui/lite-video.js"></script>
         <script src="/dnui/video-links.js"></script>
