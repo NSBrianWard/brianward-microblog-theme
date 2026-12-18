@@ -207,7 +207,7 @@
   // A page group's own router runs its pages.
   if (document.querySelector('.dnui-view[data-dnui-views]')) return;
   window.__dnuiNavigation = true;
-  var root = document.documentElement, cache = {}, order = [], loading = null, step = 0, steering = 0, from = null, fromLink = null, moment = null;
+  var root = document.documentElement, cache = {}, order = [], loading = null, step = 0, steering = 0, from = null, fromLink = null, moment = null, momentLeft = null, reversing = null;
   function each(list, fn) { Array.prototype.forEach.call(list, fn); }
   function bare(href) { var u = new URL(href, location.href); u.hash = ''; return u.href; }
   function reduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
@@ -960,7 +960,7 @@
 
   function show(doc, next, url, push, y, back) {
     var style = next.getAttribute('data-dnui-main') || main.getAttribute('data-dnui-main') || 'none';
-    var plan = null;
+    var plan = null, early = null;
     // The page showing, read again: in place, nothing moving (an item in
     // front of its list stays there).
     if (refreshing) { style = 'none'; if (stack) plan = 'restack'; }
@@ -979,21 +979,30 @@
         else if (stack && stack.tm && stack.tm.going) plan = style = 'step';
         // Paging through a section: no transition, it's the same place.
         else if (fromList && fromList === toList) style = 'none';
-        // An item from a list: stacked in front of it.
-        // (Not from a link on the list that isn't in one of its cards: a
-        // photo in a gallery opens as any page does, a card swapped in.)
-        else if (fromList && !toList && !termOf(url) && !swapping && !(fromLink && !from && main.contains(fromLink))) plan = style = 'stack';
+        // An item from a list: stacked in front of it, its items to step
+        // through. (Not from a link on the list that isn't in one of its
+        // cards: a photo in a gallery opens as any page does, a card swapped
+        // in. Nor one the list doesn't have, Back or Forward to a post from
+        // a list it isn't in: there's nothing to step through, so it's a
+        // card swapped in too; never an item alone in front of the list.)
+        else if (fromList && !toList && !termOf(url) && !swapping && !(fromLink && !from && main.contains(fromLink))
+                 && main.hasAttribute('data-dnui-timeline') && (early = queueOf(main, new URL(shown, location.href).href, to, fromLink))) plan = style = 'stack';
         // The item in front's own address (its date, say): it opens on its
         // own, a card swapped in, the stack put away.
         else if (stack && stack.tm && to === shown) back = along(url, back, shown);
         // Back to the list behind: the item goes, the list comes forward.
         else if (stack && (to === stack.path || stack.places.indexOf(to) >= 0)) plan = style = 'unstack';
-        // An item from an item: the front card changes, the stack stays.
-        // (A category's page isn't an item: it opens on its own.)
-        else if (stack && !toList && !termOf(url) && !swapping) plan = style = 'restack';
+        // An item from an item: one of the stack's comes to the front,
+        // the stack staying; any other (a link in a post to another post)
+        // is a card swapped in, the stack kept for Back.
+        else if (stack && stack.tm && !toList && !termOf(url) && !swapping && stack.tm.items.some(function (it) { return it.path === to; })) plan = style = 'restack';
         else back = along(url, back, stack ? stack.path : shown);
       }
     }
+    // Back (or Forward) to the page a card swap is leaving, while it plays:
+    // the swap ran back to where it began; the page goes in under it, still.
+    // (Shown as it was when left: its entrances don't play again.)
+    if (reversing) { style = 'none'; each(next.querySelectorAll('[data-dnui-reveal]'), function (el) { el.classList.add('dnui-in'); }); }
     // A link back to the list behind (not Back): the list comes forward
     // just as it waited, then scrolls to where the link goes (the top of
     // the page, or its section). Another part of it coming forward
@@ -1034,7 +1043,7 @@
         // (Not in the list's copy behind: two of one name stop the transition.)
         if (card) card.style.removeProperty('view-transition-name');
         // The list's items, to step through from the one opened.
-        if (plan === 'stack' && leaving.hasAttribute('data-dnui-timeline')) queue = queueOf(leaving, new URL(left, location.href).href, path(url), link);
+        if (plan === 'stack') queue = early;
         if (snap) queue = { items: snap.items.slice(), at: snap.at, next: snap.next, prev: snap.prev, key: snap.key,
                             picked: snap.picked, filter: snap.filter, all: snap.all };
         var built = plan === 'stack' ? stackUp(leaving, card, !!queue) : snap ? lightStack(snap) : null;
@@ -1108,6 +1117,9 @@
         if (moving) still(true);
       }
       function done() {
+        // (Taken over by the next swap, which tidies up after itself: its
+        // own look isn't undone.)
+        if (moment && moment !== t) { moving = false; return; }
         if (moment === t) moment = null;
         root.removeAttribute('data-dnui-vt');
         root.removeAttribute('data-dnui-back');
@@ -1132,6 +1144,12 @@
       }
       var moving = false;
       if (style !== 'none' && document.startViewTransition && !reduced()) {
+        // (A swap still playing, cut short: what it set for its own look goes.)
+        if (moment) {
+          ['data-dnui-back', 'data-dnui-grow', 'data-dnui-into', 'data-dnui-into-card'].forEach(function (k) { root.removeAttribute(k); });
+          if (intoEl) { intoEl.style.removeProperty('view-transition-name'); intoEl = null; }
+          intoing = null;
+        }
         moving = true;
         root.setAttribute('data-dnui-vt', style);
         if (style === 'cards') { root.style.setProperty('--dnui-cards-field', cardField()); root.style.setProperty('--dnui-cards-shadow', cardGlow()); }
@@ -1147,6 +1165,7 @@
         if (plan === 'unstack' && stack && stack.card && stack.card.path === left && y === stack.y) into(stack.card);
         if (plan === 'step') nameStep(going, false);
         var t = moment = document.startViewTransition(swap);
+        momentLeft = left;
         t.finished.then(done, done);
         // A page that isn't drawing never takes the picture the transition waits for.
         setTimeout(function () { if (!swapped) { try { t.skipTransition(); } catch (_) {} swap(); done(); } }, 400);
@@ -1155,6 +1174,8 @@
       }
       swap();
       if (stack && stack.tm) settleTimeline();
+      // The swap run back is let go: the page under it is what it showed.
+      if (reversing) { var r = reversing; reversing = null; r.end(); }
       return { fresh: fresh, added: added };
     }).then(function (shown) {
       // The new part's scripts, then those the page has that this one hasn't.
@@ -2147,8 +2168,60 @@
     var back = (state.n || 0) < step;
     step = state.n || 0;
     from = null; fromLink = null;
+    if (turnBack(new URL(location.href), state.y || 0, back)) return;
     go(new URL(location.href), false, state.y || 0, back);
   });
+  // Back (or Forward) while a card swap plays, to the page it's leaving:
+  // the swap turns round where it is and runs back, and that page is put
+  // in under it as it lands, as it was. (Anywhere else, the next swap
+  // starts from where this one ends.)
+  function turnBack(url, y, back) {
+    var t = moment;
+    if (!t || momentLeft !== path(url) || !document.getAnimations) return false;
+    var anims = document.getAnimations().filter(function (a) {
+      var fx = a.effect, end = fx && fx.getComputedTiming ? fx.getComputedTiming().endTime : Infinity;
+      return fx && fx.pseudoElement && /^::view-transition/.test(fx.pseudoElement) && isFinite(end) && a.playState !== 'finished';
+    });
+    if (!anims.length) return false;
+    var token = loading = {}, page = null, held = false, ended = false;
+    root.setAttribute('aria-busy', 'true');
+    anims.forEach(function (a) { try { a.reverse(); } catch (_) {} });
+    function end() {
+      if (ended) return;
+      ended = true;
+      try { t.skipTransition(); } catch (_) {}
+      if (loading === token) { loading = null; root.removeAttribute('aria-busy'); }
+    }
+    // Each held just short of where it began: the swap waits on them, so
+    // it doesn't end (showing the page it was going to) before the one
+    // it's going back to is in.
+    (function watch() {
+      if (ended || moment !== t) return;
+      var left = 0;
+      anims.forEach(function (a) {
+        if (a.playState === 'paused') return;
+        var delay = a.effect.getComputedTiming().delay || 0;
+        if ((a.currentTime || 0) <= delay + 40) { a.pause(); a.currentTime = delay + 1; }
+        else left++;
+      });
+      if (!left) { held = true; put(); } else requestAnimationFrame(watch);
+    })();
+    function put() {
+      if (!held || !page || ended || loading !== token) return;
+      reversing = { end: end };
+      try { show(page.doc, page.next, page.url, false, y, back).then(null, end); } catch (_) { reversing = null; end(); }
+    }
+    get(url.href).then(function (got) {
+      if (loading !== token) return;
+      var doc = new DOMParser().parseFromString(got.text, 'text/html'), next = doc.querySelector('[data-dnui-main]');
+      if (!next || doc.querySelector('.dnui-view[data-dnui-views]') || clashes(doc, got.url)) throw new Error('whole page');
+      var final = new URL(got.url);
+      final.hash = url.hash;
+      page = { doc: doc, next: next, url: final };
+      put();
+    }).catch(function () { if (loading === token) location.reload(); });
+    return true;
+  }
   // Scrolled from one of a page's addresses to another (from the landing
   // down into the blog): the address follows, in place (each scroll isn't
   // a step for Back), so a reload, a link shared or Back from a post comes

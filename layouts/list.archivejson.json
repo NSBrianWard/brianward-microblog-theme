@@ -13,16 +13,16 @@
 {{- range where (where .Site.RegularPages "Type" "page") "RelPermalink" "!=" "/home/" -}}
 {{- $html := string (partial "dnui/page-html.html" .) -}}
 {{- $sections := partial "dnui/page-sections.html" (dict "content" $html) -}}
+{{- $raw := string .RawContent -}}
+{{- $named := slice -}}
+{{- range $sections }}{{ if in $raw (print "{#" .id "}") }}{{ $named = $named | append . }}{{ end }}{{ end -}}
 {{- $text := .Plain -}}
-{{- if $sections }}{{ $text = replaceRE `(?s)<h[23][\s>].*$` "" $html | plainify }}{{ end -}}
+{{- if $named }}{{ $text = replaceRE `(?s)<h[23][\s>].*$` "" $html | plainify }}{{ end -}}
 {{- $pages = $pages | append (dict "title" .Title "url" .RelPermalink "text" (trim ($text | htmlUnescape | truncate 4000 | htmlUnescape) " \t\r\n")) -}}
 {{- $at := .RelPermalink -}}
 {{- $group := .Title -}}
-{{- $raw := string .RawContent -}}
-{{- range $sections -}}
-{{- $entry := dict "title" .title "url" (print $at "#" .id) -}}
-{{- if in $raw (print "{#" .id "}") }}{{ $entry = merge $entry (dict "group" $group) }}{{ end -}}
-{{- $pages = $pages | append (merge $entry (dict "text" (trim (.body | plainify | htmlUnescape | truncate 4000 | htmlUnescape) " \t\r\n"))) -}}
+{{- range $named -}}
+{{- $pages = $pages | append (dict "title" .title "url" (print $at "#" .id) "group" $group "text" (trim (.body | plainify | htmlUnescape | truncate 4000 | htmlUnescape) " \t\r\n")) -}}
 {{- end -}}
 {{- end -}}
 {{- dict "version" "https://jsonfeed.org/version/1" "title" .Site.Title "home_page_url" .Site.BaseURL "feed_url" (print .Site.BaseURL "archive/index.json") "items" $items "_dnui_categories" $categories "_dnui_pages" $pages | jsonify -}}
