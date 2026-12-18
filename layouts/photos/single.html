@@ -8,7 +8,7 @@
 {{ define "main" }}
 <div class="page-content">
             <div class="wrapper">
-                <div class="photos" style="--dnui-columns: 3; --dnui-gap: 10px; --dnui-ratio: 1" data-dnui-gallery="grid" data-dnui-autoplay="" data-dnui-controls="">
+                <div class="photos" style="--dnui-columns: 3; --dnui-gap: 10px; --dnui-ratio: 1" data-dnui-gallery="grid" data-dnui-autoplay="" data-dnui-controls="" data-dnui-lightbox="">
                     {{ $dnuiPages9 := where $.Site.RegularPages "Type" "post" }}
                     {{ $dnuiPages9 = where $dnuiPages9 "Params.photos" "!=" nil }}
                     {{ range $dnuiI9, $dnuiP9 := $dnuiPages9 }}
@@ -51,4 +51,6 @@
   check();
   document.addEventListener('dnui:viewshow', check);
 })();</script>
+        
+        <script src="/dnui/galleries.js"></script>
 {{ end }}

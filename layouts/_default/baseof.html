@@ -1,4 +1,4 @@
-{{ if eq .RelPermalink "/home/" }}<!DOCTYPE html>
+{{ $dnuiAt := strings.TrimSuffix "/" (strings.TrimSuffix ".html" (strings.TrimSuffix "index.html" .RelPermalink)) }}{{ if eq .RelPermalink "/home/" }}<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -9,6 +9,30 @@
 <script>location.replace({{ "/" | relURL }} + location.search + location.hash)</script>
 </head>
 <body><a href="{{ "/" | relURL }}">{{ .Site.Title }}</a></body>
+</html>
+{{ else if and (eq .Type "page") (eq $dnuiAt "/about") }}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ .Site.Title }}</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="{{ "/colophon/" | absURL }}">
+<meta http-equiv="refresh" content="0; url={{ "/colophon/" | relURL }}">
+<script>location.replace({{ "/colophon/" | relURL }} + location.search + location.hash)</script>
+</head>
+<body><a href="{{ "/colophon/" | relURL }}">{{ .Site.Title }}</a></body>
+</html>
+{{ else if and (eq .Type "page") (eq $dnuiAt "/redirect") }}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ .Site.Title }}</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="{{ "/#posts" | absURL }}">
+<meta http-equiv="refresh" content="0; url={{ "/#posts" | relURL }}">
+<script>location.replace({{ "/#posts" | relURL }} + location.search + location.hash)</script>
+</head>
+<body><a href="{{ "/#posts" | relURL }}">{{ .Site.Title }}</a></body>
 </html>
 {{ else }}<!DOCTYPE html>
 <html lang="en">

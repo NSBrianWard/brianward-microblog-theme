@@ -1253,6 +1253,21 @@
       if (loading !== token) return;
       var doc = new DOMParser().parseFromString(page.text, 'text/html');
       var next = doc.querySelector('[data-dnui-main]');
+      // A page that sends the visitor on (`/about` to `/colophon/`): where
+      // it sends them, in place, in its place in history (once: a page
+      // sending on to another that sends on loads whole).
+      var on = !next && !url.dnuiSent && doc.querySelector('meta[http-equiv="refresh" i]');
+      var m = on && /url\s*=\s*['"]?([^'"]+)/i.exec(on.getAttribute('content') || '');
+      if (m) {
+        var sent = new URL(m[1], page.url);
+        if (sent.origin === location.origin) {
+          if (!sent.hash) sent.hash = url.hash;
+          sent.dnuiSent = true;
+          loading = null;
+          go(sent, push, y, back);
+          return;
+        }
+      }
       if (!next || doc.querySelector('.dnui-view[data-dnui-views]') || clashes(doc, page.url)) throw new Error('whole page');
       var final = new URL(page.url);
       final.hash = url.hash;
@@ -1610,7 +1625,6 @@
       if (tm.asked === asked && tm.cats) tm.cats.removeAttribute('aria-busy');
     });
   }
-  var openIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5h6.5V10M12.2 3.8 3.5 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function isPicked(tm, p) {
     return p ? (tm.picked || []).some(function (t) { return t.path === p; }) : !(tm.picked || []).length;
   }
@@ -1638,25 +1652,7 @@
       var on = isPicked(tm, t.path) && !!(tm.picked || []).length;
       a.classList.toggle('dnui-tm-term-on', on);
       if (on) a.setAttribute('aria-describedby', 'dnui-tm-picked'); else a.removeAttribute('aria-describedby');
-      if (!a.querySelector('.dnui-tm-term-open')) {
-        var o = document.createElement('span');
-        o.className = 'dnui-tm-term-open';
-        o.setAttribute('role', 'button');
-        o.tabIndex = 0;
-        o.title = 'Open its page';
-        o.setAttribute('aria-label', 'Open the ' + a.textContent.replace(/\s+/g, ' ').trim() + ' page');
-        o.innerHTML = openIcon;
-        a.appendChild(o);
-      }
     });
-  }
-  // Out of the stack, to a category's own page.
-  // (Its page is the stack of its items: the stack again, of only its.)
-  function openTerm(href) {
-    if (root.hasAttribute('data-dnui-vt')) return;
-    from = null; fromLink = null;
-    var u = new URL(href, location.href);
-    if (!timeMachineTerm(true, u)) go(u, true, 0, false);
   }
   function termRail(tm) {
     tm.cats = document.createElement('nav');
@@ -1697,21 +1693,6 @@
           if (t.path) toggleTerm(tm, t); else filterTo(tm, []);
         });
         chip.appendChild(b);
-        if (t.path) {
-          var o = document.createElement('a');
-          o.className = 'dnui-tm-cat-open';
-          o.href = t.href;
-          o.title = 'Open its page';
-          o.setAttribute('aria-label', 'Open the ' + t.name + ' page');
-          o.innerHTML = openIcon;
-          o.addEventListener('click', function (e) {
-            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            e.preventDefault(); e.stopPropagation();
-            openTerm(t.href);
-          });
-          chip.classList.add('dnui-tm-cat-opens');
-          chip.appendChild(o);
-        }
         chips.appendChild(chip);
       });
       markTerms(tm);
@@ -2177,9 +2158,8 @@
     // A category's page, from outside the stack: the stack of its items.
     if (!(stack && stack.tm) && termHome(url) && !root.hasAttribute('data-dnui-vt') && timeMachineTerm(true, url)) return;
     // A category, from the stack: chosen or let go, the stack showing the
-    // items of those chosen; its chip's button opens its own page.
+    // items of those chosen. (Its own page is the stack too.)
     var t = stack && stack.tm && termOf(url);
-    if (t && e.target.closest('.dnui-tm-term-open')) { openTerm(url.href); return; }
     if (t) { if (!root.hasAttribute('data-dnui-vt')) toggleTerm(stack.tm, t); return; }
     // The item's own address (its date) outside the stack of items: it's
     // the page showing, read again in place (no card swap), where it was.
@@ -2196,14 +2176,6 @@
   });
   // Each item that comes to the front: its categories marked as chosen.
   document.addEventListener('dnui:viewswap', function () { if (stack && stack.tm) markTerms(stack.tm); });
-  // A category chip's button, by keyboard.
-  document.addEventListener('keydown', function (e) {
-    var o = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.dnui-tm-term-open');
-    var a = o && o.closest('a[href]');
-    if (!a) return;
-    e.preventDefault(); e.stopPropagation();
-    openTerm(a.href);
-  });
   // A place on this page (`#oscars-party`: a search result, a link to the
   // next project): the browser goes there, then it's held there too, once
   // any smooth scroll has finished.

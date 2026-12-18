@@ -8,6 +8,12 @@
     });
   }
   function imageOf(item) { return item.tagName === 'IMG' ? item : item.querySelector('img'); }
+  // The link a photo is in, when it goes to a page (not to the picture itself).
+  function pageLinkOf(item) {
+    var a = item.tagName === 'A' ? item : (item.querySelector && item.querySelector('a[href]'));
+    if (!a && item.closest) a = item.closest('a[href]');
+    return a && !/\.(jpe?g|png|gif|webp|avif|heic)(\?|$)/i.test(a.getAttribute('href') || '') ? a : null;
+  }
   function captionOf(item) {
     var c = item.querySelector && item.querySelector('figcaption');
     return (c ? c.textContent : (imageOf(item).getAttribute('alt') || '')).trim();
@@ -142,7 +148,11 @@
     var caption = document.createElement('span'); caption.className = 'dnui-viewer-caption';
     var controls = document.createElement('div'); controls.className = 'dnui-viewer-controls';
     controls.appendChild(prev); controls.appendChild(play); controls.appendChild(next);
-    bar.appendChild(count); bar.appendChild(caption); bar.appendChild(controls);
+    // A photo that links to its page (a post's, in a grid of every photo):
+    // the way there, closing the viewer first.
+    var open = document.createElement('a'); open.className = 'dnui-viewer-open'; open.hidden = true;
+    open.innerHTML = 'Open <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 3.5h6.5V10M12.2 3.8 3.5 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    bar.appendChild(count); bar.appendChild(caption); bar.appendChild(controls); bar.appendChild(open);
     if (slides.length < 2) controls.style.visibility = 'hidden';
     viewer.appendChild(stage); viewer.appendChild(bar); viewer.appendChild(close);
     document.body.appendChild(viewer);
@@ -153,6 +163,9 @@
     var p = player(g, function () { return slides; }, function (n) {
       count.textContent = (n + 1) + ' / ' + slides.length;
       caption.textContent = captionOf(items[n]);
+      var to = pageLinkOf(items[n]);
+      open.hidden = !to;
+      if (to) { open.href = to.href; open.setAttribute('aria-label', 'Open ' + (captionOf(items[n]) || 'its page')); }
       play.innerHTML = icons[p.playing ? 'pause' : 'play'];
       play.setAttribute('aria-label', p.playing ? 'Pause' : 'Play');
     });
@@ -182,6 +195,20 @@
     }
     document.addEventListener('keydown', keys, true);
     close.onclick = shut;
+    // To the photo's page as its own link goes (the site's card swap), once
+    // the viewer's place in history is taken back off.
+    open.onclick = function (e) {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var link = pageLinkOf(items[p.index]);
+      if (!link) return;
+      e.preventDefault();
+      var wasMarked = marked;
+      function follow() { link.click(); }
+      if (wasMarked) {
+        window.addEventListener('popstate', function once() { window.removeEventListener('popstate', once); setTimeout(follow, 0); });
+        shut();
+      } else { shut(); follow(); }
+    };
     prev.onclick = function () { p.go(p.index - 1, -1); };
     next.onclick = function () { p.go(p.index + 1, 1); };
     play.onclick = function () { p.play(!p.playing); };
@@ -411,11 +438,13 @@
       ui.appendChild(play);
     }
     if (g.hasAttribute('data-dnui-lightbox')) {
+      // (A photo that links to its page opens full screen too; with a
+      // modifier key, or the middle button, its link goes as links do.)
       g.addEventListener('click', function (e) {
         var image = e.target.closest && e.target.closest('img');
-        if (!image || e.target.closest('a')) return;
+        if (!image || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         var items = photos(g);
-        for (var i = 0; i < items.length; i++) if (items[i] === image || items[i].contains(image)) { openViewer(g, i, false); return; }
+        for (var i = 0; i < items.length; i++) if (items[i] === image || items[i].contains(image)) { e.preventDefault(); openViewer(g, i, false); return; }
       });
     }
   }

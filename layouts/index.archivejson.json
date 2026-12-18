@@ -10,7 +10,7 @@
 {{- $categories = $categories | append (dict "name" .Page.Title "url" .Page.RelPermalink "count" .Count) -}}
 {{- end -}}
 {{- $pages := slice -}}
-{{- range where (where .Site.RegularPages "Type" "page") "RelPermalink" "!=" "/home/" -}}
+{{- range where (where (where .Site.RegularPages "Type" "page") "RelPermalink" "!=" "/home/") "RelPermalink" "not in" (slice "/about/" "/about.html" "/about" "/redirect/" "/redirect.html" "/redirect") -}}
 {{- $html := string (partial "dnui/page-html.html" .) -}}
 {{- $sections := partial "dnui/page-sections.html" (dict "content" $html) -}}
 {{- $raw := string .RawContent -}}
