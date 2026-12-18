@@ -523,6 +523,7 @@
       if (stack.tm.back) {
         root.style.setProperty('--dnui-tm-back-w', stack.tm.back.offsetWidth + 'px');
         root.style.setProperty('--dnui-tm-back-h', stack.tm.back.offsetHeight + 'px');
+        root.style.setProperty('--dnui-tm-back-top', (topOf() + 8) + 'px');
       }
       if (stack.tm.arrows) root.style.setProperty('--dnui-tm-arrows-w', stack.tm.arrows.offsetWidth + 'px');
       pin();
@@ -1721,7 +1722,7 @@
     stack.tm = null;
     root.classList.remove('dnui-tm-on');
     root.classList.remove('dnui-tm-has-cats');
-    ['--dnui-tm-cats-top', '--dnui-tm-back-w', '--dnui-tm-back-h', '--dnui-tm-arrows-w'].forEach(function (k) { root.style.removeProperty(k); });
+    ['--dnui-tm-cats-top', '--dnui-tm-back-w', '--dnui-tm-back-h', '--dnui-tm-back-top', '--dnui-tm-arrows-w'].forEach(function (k) { root.style.removeProperty(k); });
     if (keepStack) placeFront();
   }
   // A copy of an item as it was in its list (inside copies of what held
