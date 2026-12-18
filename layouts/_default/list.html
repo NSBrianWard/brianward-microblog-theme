@@ -12,10 +12,11 @@
                     <h1 class="post-title">{{ $.Title }}</h1>
                 </header>
                 <div class="home h-feed">
-                    <ul class="post-list" data-dnui-view="{&quot;pageSize&quot;:25}">
+                    <ul class="post-list">
                         {{ $dnuiPages5 := where $.Pages "Type" "post" }}
-                        {{ range $dnuiI5, $dnuiP5 := $dnuiPages5 }}
-                        <li class="h-entry" data-dnui-reveal="up" data-dnui-row=""><a class="u-url" href="{{ $dnuiP5.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP5.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP5.Date.Format "Jan 2, 2006") }}</time></span></a>
+                        {{ $dnuiPaginator5 := $.Paginate $dnuiPages5 20 }}
+                        {{ range $dnuiI5, $dnuiP5 := $dnuiPaginator5.Pages }}
+                        <li class="h-entry" data-dnui-reveal="up"><a class="u-url" href="{{ $dnuiP5.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP5.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP5.Date.Format "Jan 2, 2006") }}</time></span></a>
                             <div class="e-content" data-dnui-video-links="" data-dnui-lightbox="" data-dnui-link-cards="">
                               {{ if $dnuiP5.Title }}
                               <h1 class="p-name">{{ $dnuiP5.Title }}</h1>
@@ -48,6 +49,17 @@
                             </div></li>
                         {{ end }}
                     </ul>
+                    {{ if gt $dnuiPaginator5.TotalPages 1 }}
+                    <nav class="dnui-pagination" aria-label="Pages">
+                        {{ if $dnuiPaginator5.HasPrev }}
+                        <a class="dnui-pagination-previous" href="{{ $dnuiPaginator5.Prev.URL }}" rel="prev">Newer</a>
+                        {{ end }}
+                        <span class="dnui-pagination-status">Page {{ $dnuiPaginator5.PageNumber }} of {{ $dnuiPaginator5.TotalPages }}</span>
+                        {{ if $dnuiPaginator5.HasNext }}
+                        <a class="dnui-pagination-next" href="{{ $dnuiPaginator5.Next.URL }}" rel="next">Older</a>
+                        {{ end }}
+                    </nav>
+                    {{ end }}
                 </div>
             </div>
         </div>
@@ -81,7 +93,6 @@
   check();
   document.addEventListener('dnui:viewshow', check);
 })();</script>
-        <script src="/dnui/data-views.js"></script>
         
         <script src="/dnui/lite-video.js"></script>
         <script src="/dnui/video-links.js"></script>

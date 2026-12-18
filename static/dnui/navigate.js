@@ -332,6 +332,24 @@
     });
     return top;
   }
+  // The stacks of items left for other pages, by their place in history.
+  var parked = {}, refreshing = false;
+  function park() {
+    var tm = stack.tm;
+    if (tm.n == null || tm.at < 0) return;
+    parked[tm.n] = { item: shown, list: stack.path, places: stack.places, y: stack.y,
+                     items: tm.items, at: tm.at, next: tm.next, prev: tm.prev, key: tm.key,
+                     picked: tm.picked, filter: tm.filter, all: tm.all };
+  }
+  // A stack of items with nothing drawn behind (as stepping has it), for
+  // one come back to.
+  function lightStack(snap) {
+    var top = topOf(), none = document.createElement('div');
+    none.className = 'dnui-behind';
+    none.setAttribute('aria-hidden', 'true');
+    look(top);
+    return { path: snap.list, places: snap.places, el: none, top: top, y: snap.y, settle: function () {} };
+  }
   function stackUp(old, lifted, light) {
     var top = topOf();
     // Where it was: its top on the page, and how far down it was read.
@@ -873,6 +891,9 @@
   function show(doc, next, url, push, y, back) {
     var style = next.getAttribute('data-dnui-main') || main.getAttribute('data-dnui-main') || 'none';
     var plan = null;
+    // The page showing, read again: in place, nothing moving (an item in
+    // front of its list stays there).
+    if (refreshing) { style = 'none'; if (stack) plan = 'restack'; }
     if (style === 'cards') {
       if (cardsOff()) style = 'fade';
       else {
@@ -880,8 +901,11 @@
         // A link that opens its page with the card swap, never in front of
         // a list (a search result: it's from anywhere, not from the list).
         var swapping = !!(fromLink && fromLink.closest && fromLink.closest('[data-dnui-swap]'));
+        // Back (or Forward) to an item that was left in the stack of items:
+        // the stack again, as it was (its place, its categories).
+        if (!push && parked[step] && parked[step].item === to) { plan = 'resume'; style = 'stack'; }
         // A step through the list's items, older or newer.
-        if (stack && stack.tm && stack.tm.going) plan = style = 'step';
+        else if (stack && stack.tm && stack.tm.going) plan = style = 'step';
         // Paging through a section: no transition, it's the same place.
         else if (fromList && fromList === toList) style = 'none';
         // An item from a list: stacked in front of it.
@@ -910,6 +934,11 @@
     if (stack && stack.tm) stack.tm.going = null;
     // Not stepping after all (cards turned off): it's a plain change of item.
     if (going === null && stack && stack.tm && style !== 'step' && path(url) !== shown && !listOf(path(url)) && stack.tm.items.some(function (it) { return it.path === path(url); })) going = { to: indexIn(stack.tm, path(url)), plain: true };
+    // Leaving the stack of items for another page (not the list, not
+    // another of its items): kept, for Back to come back to.
+    if (stack && stack.tm && plan !== 'step' && plan !== 'unstack' && !(going && going.plain) && path(url) !== shown) park();
+    var snap = plan === 'resume' ? parked[step] : null;
+    refreshing = false;
     from = null; fromLink = null;
     var styles = addStyles(doc, url.href);
     var hrefs = doc.querySelectorAll('script');
@@ -934,7 +963,9 @@
         if (card) card.style.removeProperty('view-transition-name');
         // The list's items, to step through from the one opened.
         if (plan === 'stack' && leaving.hasAttribute('data-dnui-timeline')) queue = queueOf(leaving, new URL(left, location.href).href, path(url), link);
-        var built = plan === 'stack' ? stackUp(leaving, card, !!queue) : null;
+        if (snap) queue = { items: snap.items.slice(), at: snap.at, next: snap.next, prev: snap.prev, key: snap.key,
+                            picked: snap.picked, filter: snap.filter, all: snap.all };
+        var built = plan === 'stack' ? stackUp(leaving, card, !!queue) : snap ? lightStack(snap) : null;
         // The list coming forward again shows what it had shown: its
         // entrances don't play a second time.
         if (plan === 'unstack' && stack) {
@@ -952,7 +983,7 @@
           document.body.appendChild(stack.el);
           stack.settle();
           root.classList.add('dnui-stacked');
-          if (queue) timeline(queue, leaving);
+          if (queue) { timeline(queue, leaving); stack.tm.n = step; }
           placeFront();
           // (The card's line is drawn once the page is where it opens.)
           var lining = !!cardBox;
@@ -1969,8 +2000,13 @@
     if (t && e.target.closest('.dnui-tm-term-open')) { openTerm(url.href); return; }
     if (t) { if (!root.hasAttribute('data-dnui-vt')) toggleTerm(stack.tm, t); return; }
     // The item's own address (its date) outside the stack of items: it's
-    // the page showing, so nothing moves.
-    if (!(stack && stack.tm) && path(url) === shown && !url.hash && !listOf(shown)) return;
+    // the page showing, read again in place (no card swap), where it was.
+    if (!(stack && stack.tm) && path(url) === shown && !url.hash && !listOf(shown)) {
+      delete cache[bare(url.href)];
+      refreshing = true;
+      go(url, false, window.scrollY, false);
+      return;
+    }
     from = cardOf(a);
     fromLink = a;
     // (In its place in history: Back from it is the list, as it was.)
