@@ -333,13 +333,53 @@
     return top;
   }
   // The stacks of items left for other pages, by their place in history.
-  var parked = {}, refreshing = false;
+  var parked = {}, refreshing = false, entering = null;
+  // The page listing every category (/categories/): the stack of items
+  // instead, every post, newest in front, All chosen.
+  function termIndexOf(u) {
+    return u && u.origin === location.origin && /\/(?:categories|category|tags?)\/$/.test(path(u));
+  }
+  function timeMachineAll(push, url) {
+    if (cardsOff()) return false;
+    // The section whose list steps through its items (the blog), by the
+    // site's navigation.
+    var tried = {}, lists = [];
+    each(document.querySelectorAll('[data-dnui-shared] a[href]'), function (a) {
+      var u = new URL(a.href, location.href), p = path(u);
+      if (u.origin !== location.origin || tried[p] || termIndexOf(u)) return;
+      tried[p] = true;
+      lists.push(u);
+    });
+    function next(i) {
+      if (i >= lists.length) return Promise.reject(new Error('no list'));
+      return get(lists[i].href).then(function (page) {
+        var doc = new DOMParser().parseFromString(page.text, 'text/html'), list = doc.querySelector('[data-dnui-main][data-dnui-timeline]');
+        var q = list && queueOf(list, page.url, null, null, '');
+        if (!q || !q.items.length) return next(i + 1);
+        return { list: list, q: q, path: path(lists[i]) };
+      }, function () { return next(i + 1); });
+    }
+    next(0).then(function (found) {
+      var q = found.q;
+      // (The list's own address: the blog's, of a page that has a second.)
+      var at = places(found.list), listPath = found.path;
+      Object.keys(at).forEach(function (p) { if (at[p]) listPath = p; });
+      entering = { item: q.items[0].path, list: listPath, places: Object.keys(at), y: 0, entered: true,
+                   items: q.items, at: 0, next: q.next, prev: q.prev, key: q.key, picked: [], filter: '', all: null };
+      from = null; fromLink = null;
+      go(new URL(q.items[0].url), push, 0, false);
+    }, function () {
+      // (No such list: the page itself.)
+      if (push === true) go(url, true, 0, false);
+    });
+    return true;
+  }
   function park() {
     var tm = stack.tm;
     if (tm.n == null || tm.at < 0) return;
     parked[tm.n] = { item: shown, list: stack.path, places: stack.places, y: stack.y,
                      items: tm.items, at: tm.at, next: tm.next, prev: tm.prev, key: tm.key,
-                     picked: tm.picked, filter: tm.filter, all: tm.all };
+                     picked: tm.picked, filter: tm.filter, all: tm.all, entered: stack.entered };
   }
   // A stack of items with nothing drawn behind (as stepping has it), for
   // one come back to.
@@ -348,7 +388,7 @@
     none.className = 'dnui-behind';
     none.setAttribute('aria-hidden', 'true');
     look(top);
-    return { path: snap.list, places: snap.places, el: none, top: top, y: snap.y, settle: function () {} };
+    return { path: snap.list, places: snap.places, el: none, top: top, y: snap.y, entered: snap.entered, settle: function () {} };
   }
   function stackUp(old, lifted, light) {
     var top = topOf();
@@ -903,7 +943,8 @@
         var swapping = !!(fromLink && fromLink.closest && fromLink.closest('[data-dnui-swap]'));
         // Back (or Forward) to an item that was left in the stack of items:
         // the stack again, as it was (its place, its categories).
-        if (!push && parked[step] && parked[step].item === to) { plan = 'resume'; style = 'stack'; }
+        if (entering && entering.item === to) { plan = 'resume'; style = 'stack'; }
+        else if (!push && parked[step] && parked[step].item === to) { plan = 'resume'; style = 'stack'; }
         // A step through the list's items, older or newer.
         else if (stack && stack.tm && stack.tm.going) plan = style = 'step';
         // Paging through a section: no transition, it's the same place.
@@ -937,7 +978,8 @@
     // Leaving the stack of items for another page (not the list, not
     // another of its items): kept, for Back to come back to.
     if (stack && stack.tm && plan !== 'step' && plan !== 'unstack' && !(going && going.plain) && path(url) !== shown) park();
-    var snap = plan === 'resume' ? parked[step] : null;
+    var snap = plan === 'resume' ? (entering && entering.item === path(url) ? entering : parked[step]) : null;
+    entering = null;
     refreshing = false;
     from = null; fromLink = null;
     var styles = addStyles(doc, url.href);
@@ -1138,6 +1180,9 @@
   step = (was && was.n) || 0;
   history.replaceState({ dnuiPage: true, n: step, y: window.scrollY }, '', location.href);
   window.addEventListener('pagehide', save);
+  // Opened at the page of every category: the stack instead, in its place
+  // in history.
+  if (termIndexOf(location)) timeMachineAll('replace', new URL(location.href));
   // What the server sent for this page, to compare shared blocks with.
   (window.requestIdleCallback || function (fn) { setTimeout(fn, 1200); })(function () {
     get(location.href).then(function (page) { if (!sent) remember(new DOMParser().parseFromString(page.text, 'text/html')); }, function () {});
@@ -1590,7 +1635,8 @@
     tm.back.type = 'button';
     tm.back.className = 'dnui-tm-back';
     var listName = '';
-    each(document.querySelectorAll('[data-dnui-shared] a[href]'), function (a) {
+    // (Come to from elsewhere, not the list: plain Back.)
+    if (!stack.entered) each(document.querySelectorAll('[data-dnui-shared] a[href]'), function (a) {
       if (!listName && path(new URL(a.href, location.href)) === stack.path) listName = a.textContent.trim();
     });
     tm.back.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -1994,6 +2040,8 @@
     var a = e.target.closest ? e.target.closest('a[href]') : null, url = target(a);
     if (!url) return;
     e.preventDefault();
+    // Every category: the stack of every item, All chosen.
+    if (termIndexOf(url) && !root.hasAttribute('data-dnui-vt') && timeMachineAll(true, url)) return;
     // A category, from the stack: chosen or let go, the stack showing the
     // items of those chosen; its chip's button opens its own page.
     var t = stack && stack.tm && termOf(url);
