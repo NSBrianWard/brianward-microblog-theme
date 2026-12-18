@@ -52,6 +52,16 @@
       if (on) a.setAttribute('aria-current', 'location');
       else if (a.getAttribute('aria-current') === 'location') a.removeAttribute('aria-current');
     });
+    // An element in a section, while that section is the one across the
+    // line (only one at a time: a project's own button).
+    each(document.querySelectorAll('[data-dnui-section-state]'), function (el) {
+      var s = el.parentElement && el.parentElement.closest('section, article, [id]'), on = false;
+      if (s && s.getClientRects().length) {
+        var r = s.getBoundingClientRect();
+        on = r.top <= line && r.bottom > line;
+      }
+      el.classList.toggle('dnui-section-shown', on);
+    });
   }
   // Once a frame; a page that isn't drawing has no frames, so a timer too.
   function later() {

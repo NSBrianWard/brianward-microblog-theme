@@ -902,11 +902,12 @@
     })();
   }
 
-  // Opened at a section: kept there as the page above it takes its room,
-  // until the visitor scrolls themselves.
+  // Opened at a section: kept there as the page above it takes its room
+  // (pictures loading late), for as long as it keeps moving (up to a few
+  // seconds), until the visitor scrolls themselves.
   function holdAt(el) {
     steer();
-    var until = Date.now() + 1500, mine = false, kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    var start = Date.now(), until = start + 1500, mine = false, kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
     function moved() { mine = true; }
     kinds.forEach(function (k) { window.addEventListener(k, moved, { once: true, passive: true }); });
     (function again() {
@@ -915,8 +916,10 @@
       if (Math.abs(off) > 1) {
         var smooth = root.style.scrollBehavior;
         root.style.scrollBehavior = 'auto';
+        var was = window.scrollY;
         window.scrollBy({ top: off, left: 0, behavior: 'instant' });
         root.style.scrollBehavior = smooth;
+        if (window.scrollY !== was) until = Math.min(start + 8000, Date.now() + 1500);
       }
       requestAnimationFrame(again);
     })();
@@ -1180,6 +1183,13 @@
   else if (opening && !location.hash) {
     var start = document.getElementById(opening);
     if (start) { start.scrollIntoView({ behavior: 'instant', block: 'start' }); holdAt(start); }
+  }
+  // Opened at a place on it (`/projects/#oscars-party`: a link shared, a
+  // reload, a search without the card swap): held there as pictures load.
+  else if (location.hash) {
+    var named = null;
+    try { named = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (_) {}
+    if (named) { named.scrollIntoView({ behavior: 'instant', block: 'start' }); holdAt(named); }
   }
   step = (was && was.n) || 0;
   history.replaceState({ dnuiPage: true, n: step, y: window.scrollY }, '', location.href);
@@ -2086,6 +2096,23 @@
     if (!a) return;
     e.preventDefault(); e.stopPropagation();
     openTerm(a.href);
+  });
+  // A place on this page (`#oscars-party`: a search result, a link to the
+  // next project): the browser goes there, then it's held there too, once
+  // any smooth scroll has finished.
+  window.addEventListener('hashchange', function () {
+    var id = location.hash ? decodeURIComponent(location.hash.slice(1)) : '';
+    var spot = id && document.getElementById(id);
+    if (!spot) return;
+    var done = false;
+    function settle() {
+      if (done) return;
+      done = true;
+      window.removeEventListener('scrollend', settle);
+      holdAt(spot);
+    }
+    window.addEventListener('scrollend', settle);
+    setTimeout(settle, 900);
   });
   window.addEventListener('popstate', function (e) {
     var state = e.state;

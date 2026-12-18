@@ -7,6 +7,19 @@
   // What's found, by kind: a post (no title, as on a microblog), an
   // article (a post with a title), a page, a category.
   var KINDS = [['post', 'Posts', 'Post'], ['article', 'Articles', 'Article'], ['page', 'Pages', 'Page'], ['category', 'Categories', 'Category']];
+  // A section of a page is a kind of its own, named by the page: the
+  // sections of Projects are projects (before pages, in the page's order).
+  function grouped(o) {
+    if (!o.group) return o;
+    var k = 'in-' + fold(o.group).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!named(k)) {
+      var one = /[^s]s$/i.test(o.group) ? o.group.slice(0, -1) : o.group;
+      KINDS.splice(KINDS.length - 2, 0, [k, o.group, one]);
+    }
+    o.kind = k; o.n = o.n || 0;
+    return o;
+  }
+  function isGroup(k) { return k.slice(0, 3) === 'in-'; }
   var filter = 'all', EACH = 5;
   function named(k, one) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return KINDS[i][one ? 2 : 1]; return ''; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -32,7 +45,7 @@
       out.push(o);
     }
     loading = json(u).then(function (d) {
-      (d.pages || []).forEach(function (p) { add({ kind: 'page', title: p.title, url: p.url, text: p.text }, u); });
+      (d.pages || []).forEach(function (p, i) { add(grouped({ kind: 'page', title: p.title, url: p.url, text: p.text, group: p.group, n: i }), u); });
       return Promise.all((d.more || []).map(function (m) {
         var mu = new URL(m, u).href;
         return json(mu).then(function (f) { return [mu, f]; }, function () { return null; });
@@ -42,7 +55,7 @@
         if (!pair) return;
         var mu = pair[0], f = pair[1];
         (f._dnui_categories || []).forEach(function (c) { var o = { kind: 'category', title: c.name, url: c.url, count: c.count }; add(o, mu); if (o.t) cats.push(o); });
-        (f._dnui_pages || []).forEach(function (p) { add({ kind: 'page', title: p.title, url: p.url, text: p.text }, mu); });
+        (f._dnui_pages || []).forEach(function (p, i) { add(grouped({ kind: 'page', title: p.title, url: p.url, text: p.text, group: p.group, n: i }), mu); });
         (f.items || []).forEach(function (i) {
           add({ kind: i.title ? 'article' : 'post', title: i.title || '', url: i.url || i.id, text: i.content_text || '', date: i.date_published, tags: i.tags, image: i.image }, mu);
         });
@@ -70,7 +83,7 @@
         if (!s) return;
         score += s;
       }
-      if (o.kind === 'page' || o.kind === 'category') score += 3;
+      if (o.kind === 'page' || o.kind === 'category' || isGroup(o.kind)) score += 3;
       hits.push([score, o]);
     });
     hits.sort(function (a, b) { return b[0] - a[0] || String(b[1].date || '').localeCompare(String(a[1].date || '')); });
@@ -119,6 +132,7 @@
     var of = items.filter(function (o) { return o.kind === k; });
     return k === 'post' || k === 'article'
       ? of.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); })
+      : isGroup(k) ? of.sort(function (a, b) { return a.n - b.n; })
       : of.sort(function (a, b) { return a.title.localeCompare(b.title); });
   }
   function row(o, terms, n) {
@@ -127,7 +141,7 @@
     a.href = o.url; a.tabIndex = -1;
     if (o.image) { var img = el('img', 'dnui-search-thumb'); img.src = o.image; img.alt = ''; img.loading = 'lazy'; a.appendChild(img); }
     var about = o.kind === 'category' ? (o.count ? o.count + (o.count === 1 ? ' post' : ' posts') : '')
-      : o.kind === 'page' ? '' : [when(o.date)].concat(o.tags || []).filter(Boolean).join(' · ');
+      : o.kind === 'page' || isGroup(o.kind) ? '' : [when(o.date)].concat(o.tags || []).filter(Boolean).join(' · ');
     var kind = [filter === 'all' ? '' : named(o.kind, true), about].filter(Boolean).join(' · ');
     if (kind) main.appendChild(el('span', 'dnui-search-kind', kind));
     if (o.title) main.appendChild(marked(el('span', 'dnui-search-title'), o.title, terms));

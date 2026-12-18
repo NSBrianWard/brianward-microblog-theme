@@ -26,7 +26,7 @@
                             {{ $dnuiPages13 := slice }}
                             {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/projects/") "Type" "!=" "dnui") }}{{ $dnuiPages13 = partial "dnui/page-sections.html" (dict "content" (partial "dnui/page-html.html" .)) }}{{ end }}
                             {{ range $dnuiI13, $dnuiP13 := $dnuiPages13 }}
-                            <section id="{{ with (index $dnuiP13 "id") }}{{ . }}{{ end }}" class="project" data-dnui-reveal="up">
+                            <section id="{{ with (index $dnuiP13 "id") }}{{ . }}{{ end }}" class="project" data-dnui-reveal="fade">
                               <h3><a href="#{{ with (index $dnuiP13 "id") }}{{ . }}{{ end }}">{{ with (index $dnuiP13 "title") }}{{ . }}{{ end }}</a></h3>
                               <hr />
                               <div class="project-body">
@@ -64,7 +64,7 @@
                               {{ end }}
                               <a class="back-to-index" href="#project-index">↑ All projects</a>
                               {{ if (index (index (append (dict) (after (add $dnuiI13 1) $dnuiPages13)) 0) "title") }}
-                              <a class="next-project" href="#{{ with (index (index (append (dict) (after (add $dnuiI13 1) $dnuiPages13)) 0) "id") }}{{ . }}{{ end }}"><span class="next-project-label">Next</span><span class="next-project-title">{{ with (index (index (append (dict) (after (add $dnuiI13 1) $dnuiPages13)) 0) "title") }}{{ . }}{{ end }}</span><span class="next-project-arrow">↓</span></a>
+                              <a class="next-project" href="#{{ with (index (index (append (dict) (after (add $dnuiI13 1) $dnuiPages13)) 0) "id") }}{{ . }}{{ end }}" data-dnui-section-state=""><span class="next-project-label">Next</span><span class="next-project-title">{{ with (index (index (append (dict) (after (add $dnuiI13 1) $dnuiPages13)) 0) "title") }}{{ . }}{{ end }}</span><span class="next-project-arrow">↓</span></a>
                               {{ end }}
                             </section>
                             {{ end }}
