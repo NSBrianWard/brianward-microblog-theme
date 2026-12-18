@@ -456,13 +456,35 @@
     if (pinWatch) { pinWatch.disconnect(); pinWatch = null; }
     if (!p) return;
     p.style.removeProperty('margin-top');
+    p.style.removeProperty('margin-bottom');
     if (!stack || !stack.tm) return;
-    var room = main.clientHeight - main.scrollHeight;
-    if (room > 0) p.style.marginTop = (parseFloat(getComputedStyle(p).marginTop) || 0) + room + 'px';
+    // The room left below it in the card (the card is at least its own
+    // height, so its content's height says nothing): taken up above it,
+    // its foot at the card's, as a long one's sticks (the room after it,
+    // a wrapper's padding, drawn over).
+    if (main.scrollHeight <= main.clientHeight + 1) {
+      var base = parseFloat(getComputedStyle(p).marginTop) || 0, box = main.getBoundingClientRect();
+      var room = box.top + main.clientTop + main.clientHeight - p.getBoundingClientRect().bottom;
+      if (room > 1) {
+        p.style.marginTop = base + room + 'px';
+        var over = main.scrollHeight - main.clientHeight;
+        if (over > 0) p.style.marginBottom = (parseFloat(getComputedStyle(p).marginBottom) || 0) - over + 'px';
+        // (Measured again: margins that met and merged leave a little.)
+        var left = box.top + main.clientTop + main.clientHeight - p.getBoundingClientRect().bottom;
+        if (left > .5) {
+          p.style.marginTop = parseFloat(p.style.marginTop) + left + 'px';
+          p.style.marginBottom = (parseFloat(getComputedStyle(p).marginBottom) || 0) - left + 'px';
+        }
+      }
+    }
     if (window.ResizeObserver && main.firstElementChild) {
-      var at = main, last = main.scrollHeight;
-      pinWatch = new ResizeObserver(function () { if (main === at && Math.abs(main.scrollHeight - last) > 1 && !root.hasAttribute('data-dnui-vt')) { last = main.scrollHeight; pin(); } });
-      pinWatch.observe(main.firstElementChild);
+      // (Again when what's in it grows or shrinks: a picture loaded.)
+      var at = main, kid = main.firstElementChild, last = kid.offsetHeight;
+      pinWatch = new ResizeObserver(function () {
+        if (main !== at || root.hasAttribute('data-dnui-vt') || Math.abs(kid.offsetHeight - last) <= 1) return;
+        pin();
+      });
+      pinWatch.observe(kid);
     }
   }
   // (Its look stays while the list comes forward: the transition draws
@@ -1314,6 +1336,12 @@
     clearTimeout(refitting);
     refitting = setTimeout(refit, ms);
   }
+  // Stacked, the window itself never scrolls (only the card does): a
+  // scroll still under way when the item opened (a flick, smooth scrolling)
+  // doesn't carry the page off.
+  window.addEventListener('scroll', function () {
+    if (stack && stack.tm && root.classList.contains('dnui-tm-on') && window.scrollY) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, { passive: true });
   var lastWidth = innerWidth;
   window.addEventListener('resize', function () {
     if (!stack || !stack.tm) return;
