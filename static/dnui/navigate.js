@@ -351,10 +351,9 @@
   function termIndexOf(u) {
     return u && u.origin === location.origin && /\/(?:categories|category|tags?)\/$/.test(path(u));
   }
-  function timeMachineAll(push, url) {
-    if (cardsOff()) return false;
-    // The section whose list steps through its items (the blog), by the
-    // site's navigation.
+  // The section whose list steps through its items (the blog), by the
+  // site's navigation: its list, its items, its address.
+  function mainList() {
     var tried = {}, lists = [];
     each(document.querySelectorAll('[data-dnui-shared] a[href]'), function (a) {
       var u = new URL(a.href, location.href), p = path(u);
@@ -371,7 +370,11 @@
         return { list: list, q: q, path: path(lists[i]) };
       }, function () { return next(i + 1); });
     }
-    next(0).then(function (found) {
+    return next(0);
+  }
+  function timeMachineAll(push, url) {
+    if (cardsOff()) return false;
+    mainList().then(function (found) {
       var q = found.q;
       // (The list's own address: the blog's, of a page that has a second.)
       var at = places(found.list), listPath = found.path;
@@ -967,7 +970,7 @@
     if (style === 'cards') {
       if (cardsOff()) style = 'fade';
       else {
-        var to = path(url), fromList = listOf(shown), toList = listOf(to);
+        var to = path(url), fromList = listOf(shown) || termListOf(shown), toList = listOf(to) || termListOf(to);
         // A link that opens its page with the card swap, never in front of
         // a list (a search result: it's from anywhere, not from the list).
         var swapping = !!(fromLink && fromLink.closest && fromLink.closest('[data-dnui-swap]'));
@@ -1044,6 +1047,15 @@
         if (card) card.style.removeProperty('view-transition-name');
         // The list's items, to step through from the one opened.
         if (plan === 'stack') queue = early;
+        // (From a category's page: that category chosen, the rest to come
+        // back to with All.)
+        var fromTerm = plan === 'stack' && termListOf(left);
+        if (fromTerm && queue) {
+          var title = leaving.querySelector('h1') || document.querySelector('h1');
+          var named = (title ? title.textContent : '').replace(/\s+/g, ' ').trim() || decodeURIComponent(fromTerm.split('/').slice(-2)[0]);
+          var term = termOf(new URL(fromTerm, location.href));
+          if (term) { term.name = named; queue.picked = [term]; queue.filter = term.path; queue.all = null; }
+        }
         if (snap) queue = { items: snap.items.slice(), at: snap.at, next: snap.next, prev: snap.prev, key: snap.key,
                             picked: snap.picked, filter: snap.filter, all: snap.all };
         var built = plan === 'stack' ? stackUp(leaving, card, !!queue) : snap ? lightStack(snap) : null;
@@ -1415,6 +1427,13 @@
   }
   // A link to a category's (or tag's) page, and the page listing them all
   // (the address it's under).
+  // A category's page (or one of its numbered pages) is a list too: an
+  // item opened from it stands in the stack of the category's items, the
+  // category chosen.
+  function termListOf(p) {
+    var m = /^(.*\/(?:categories|category|tags?)\/[^\/]+\/)(?:page\/\d+\/?)?$/.exec(p || '');
+    return m ? m[1] : null;
+  }
   function termOf(u) {
     var m = u && u.origin === location.origin && /^(.*\/(?:categories|category|tags?)\/)[^\/]+\/?$/.exec(path(u));
     return m ? { index: m[1], path: path(u), href: u.href } : null;
@@ -1493,14 +1512,16 @@
     terms = terms || [];
     var key = terms.map(function (t) { return t.path; }).sort().join('|');
     if ((tm.filter || '') === key) return;
-    if (!tm.filter) tm.all = { items: tm.items, next: tm.next, prev: tm.prev };
+    if (!tm.filter && !tm.all) tm.all = { items: tm.items, next: tm.next, prev: tm.prev };
     tm.filter = key;
     tm.picked = terms;
     var asked = tm.asked = (tm.asked || 0) + 1, here = tm.items[tm.at];
     markTerms(tm);
     tm.cats.setAttribute('aria-busy', 'true');
     var q;
-    if (!terms.length) q = Promise.resolve({ items: tm.all.items.slice(), next: tm.all.next, prev: tm.all.prev, key: tm.key });
+    if (!terms.length && tm.all) q = Promise.resolve({ items: tm.all.items.slice(), next: tm.all.next, prev: tm.all.prev, key: tm.key });
+    // (Begun at a category: every item is the main list's, the blog's.)
+    else if (!terms.length) q = mainList().then(function (found) { return { items: found.q.items, next: found.q.next, prev: found.q.prev, key: tm.key }; });
     else if (terms.length === 1) q = termQueue(tm, terms[0]);
     else {
       // Several: each one's items (every page of them), newest first.
@@ -1712,6 +1733,8 @@
     if (!stack.entered) each(document.querySelectorAll('[data-dnui-shared] a[href]'), function (a) {
       if (!listName && path(new URL(a.href, location.href)) === stack.path) listName = a.textContent.trim();
     });
+    // (From a category's page: named for it.)
+    if (!listName && !stack.entered && termListOf(stack.path) && tm.picked && tm.picked[0]) listName = tm.picked[0].name;
     tm.back.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     tm.back.appendChild(document.createTextNode(listName || 'Back'));
     tm.back.setAttribute('aria-label', 'Back to ' + (listName || 'the list'));
