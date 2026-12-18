@@ -459,6 +459,11 @@
     root.style.setProperty('--dnui-front-gap', Math.max(0, Math.round(stack.top + 22 + (stack.tm ? stack.tm.depth : 0) - first)) + 'px');
     if (stack.tm) {
       root.style.setProperty('--dnui-front-h', 'calc(100dvh - ' + Math.round(main.getBoundingClientRect().top + window.scrollY) + 'px)');
+      // (The categories beside it: level with its top, or between Back and
+      // the arrows.)
+      root.style.setProperty('--dnui-tm-cats-top', Math.round(main.getBoundingClientRect().top + window.scrollY) + 'px');
+      if (stack.tm.back) root.style.setProperty('--dnui-tm-back-w', stack.tm.back.offsetWidth + 'px');
+      if (stack.tm.arrows) root.style.setProperty('--dnui-tm-arrows-w', stack.tm.arrows.offsetWidth + 'px');
       pin();
     } else root.style.removeProperty('--dnui-front-h');
   }
@@ -876,14 +881,15 @@
         // An item from a list: stacked in front of it.
         // (Not from a link on the list that isn't in one of its cards: a
         // photo in a gallery opens as any page does, a card swapped in.)
-        else if (fromList && !toList && !(fromLink && !from && main.contains(fromLink))) plan = style = 'stack';
+        else if (fromList && !toList && !termOf(url) && !(fromLink && !from && main.contains(fromLink))) plan = style = 'stack';
         // The item in front's own address (its date, say): it opens on its
         // own, a card swapped in, the stack put away.
         else if (stack && stack.tm && to === shown) back = along(url, back, shown);
         // Back to the list behind: the item goes, the list comes forward.
         else if (stack && (to === stack.path || stack.places.indexOf(to) >= 0)) plan = style = 'unstack';
         // An item from an item: the front card changes, the stack stays.
-        else if (stack && !toList) plan = style = 'restack';
+        // (A category's page isn't an item: it opens on its own.)
+        else if (stack && !toList && !termOf(url)) plan = style = 'restack';
         else back = along(url, back, stack ? stack.path : shown);
       }
     }
@@ -1263,6 +1269,151 @@
              next: next ? new URL(next.getAttribute('href'), base).href : null,
              prev: prev ? new URL(prev.getAttribute('href'), base).href : null };
   }
+  // A link to a category's (or tag's) page, and the page listing them all
+  // (the address it's under).
+  function termOf(u) {
+    var m = u && u.origin === location.origin && /^(.*\/(?:categories|category|tags?)\/)[^\/]+\/?$/.exec(path(u));
+    return m ? { index: m[1], path: path(u), href: u.href } : null;
+  }
+  // The categories, read from their own page (once a visit).
+  var termLists = {};
+  function termsAt(index) {
+    if (termLists[index]) return termLists[index];
+    return termLists[index] = get(new URL(index, location.href).href).then(function (page) {
+      var doc = new DOMParser().parseFromString(page.text, 'text/html'), seen = {}, out = [];
+      each((doc.querySelector('[data-dnui-main]') || doc.body).querySelectorAll('a[href]'), function (a) {
+        var t = termOf(new URL(a.getAttribute('href'), page.url)), name = a.textContent.replace(/\s+/g, ' ').trim();
+        if (!t || t.index !== index || seen[t.path] || !name) return;
+        seen[t.path] = true;
+        t.name = name;
+        out.push(t);
+      });
+      return out;
+    }, function () { return []; });
+  }
+  // Where the categories are listed: from a category link on the item, on
+  // the list's items, or anywhere on the page (or, as a guess, /categories/).
+  function termIndex(tm) {
+    var found = null;
+    function scan(el) {
+      if (found || !el) return;
+      each(el.querySelectorAll('a[href]'), function (a) {
+        var t = !found && termOf(new URL(a.getAttribute('href'), location.href));
+        if (t) found = t.index;
+      });
+    }
+    scan(main);
+    tm.items.forEach(function (it) { if (it.el.ownerDocument === document) scan(it.el); });
+    scan(document.body);
+    return found;
+  }
+  // More of a list's pages read on, until one item is among them (or the
+  // pages run out).
+  function seek(q, p, left) {
+    if (indexIn(q, p) >= 0 || !q.next || left <= 0) return Promise.resolve(q);
+    return get(q.next).then(function (page) {
+      var doc = new DOMParser().parseFromString(page.text, 'text/html'), list = doc.querySelector('[data-dnui-main]');
+      if (!list) { q.next = null; return q; }
+      var f = queueOf(list, page.url, null, null, q.key), have = {};
+      q.items.forEach(function (it) { have[it.path] = true; });
+      q.items = q.items.concat(f.items.filter(function (it) { return !have[it.path]; }));
+      q.next = f.next || null;
+      return seek(q, p, left - 1);
+    }, function () { q.next = null; return q; });
+  }
+  // The stack filtered to one category's items (or all of them again): the
+  // item in front stays if it's among them; the ones behind give way to
+  // the category's, falling back one after another.
+  function filterTo(tm, t) {
+    var key = t ? t.path : '';
+    if ((tm.filter || '') === key) return;
+    if (!tm.filter) tm.all = { items: tm.items, next: tm.next, prev: tm.prev };
+    tm.filter = key;
+    var asked = tm.asked = (tm.asked || 0) + 1, here = tm.items[tm.at];
+    markTerms(tm);
+    tm.cats.setAttribute('aria-busy', 'true');
+    var q = t ? get(t.href).then(function (page) {
+      var doc = new DOMParser().parseFromString(page.text, 'text/html'), list = doc.querySelector('[data-dnui-main]');
+      var f = list && queueOf(list, page.url, null, null, tm.key);
+      return f ? { items: f.items, next: f.next, prev: f.prev, key: tm.key } : { items: [], next: null, prev: null, key: tm.key };
+    }) : Promise.resolve({ items: tm.all.items.slice(), next: tm.all.next, prev: tm.all.prev, key: tm.key });
+    q.then(function (q) { return seek(q, here.path, 6); }).then(function (q) {
+      if (!stack || stack.tm !== tm || tm.asked !== asked) return;
+      tm.cats.removeAttribute('aria-busy');
+      if (!q.items.length) return;
+      if (!t) tm.all = null;
+      var at = indexIn(q, here.path);
+      tm.items = q.items; tm.next = q.next; tm.prev = q.prev;
+      tm.queued = null; tm.target = null;
+      var gone = tm.shown.map(function (l) { return l.el; });
+      function fresh() {
+        if (!stack || stack.tm !== tm) return;
+        layers();
+        if (reduced()) return;
+        tm.shown.forEach(function (l) {
+          if (l.el.animate) l.el.animate([{ translate: '0 18px', opacity: 0 }, { translate: '0 0', opacity: 1 }],
+            { duration: 420, delay: 90 * (l.k - 1), easing: 'cubic-bezier(.2,.75,.25,1)', fill: 'backwards' });
+        });
+      }
+      if (at >= 0) {
+        tm.at = at;
+        // (Away first: back into the distance, as the new ones come forward.)
+        if (reduced() || !gone.length || !gone[0].animate) fresh();
+        else {
+          var outs = gone.map(function (el) { return el.animate([{ opacity: 1 }, { translate: '0 -10px', opacity: 0 }], { duration: 180, easing: 'ease-in', fill: 'forwards' }); });
+          outs[0].finished.then(fresh, fresh);
+        }
+        [at + 1, at + 2].forEach(function (i) { if (tm.items[i]) get(tm.items[i].url).catch(function () {}); });
+        if (at >= tm.items.length - 4) more(tm, 'next');
+      } else {
+        // The item in front isn't one of them: the newest comes forward.
+        tm.at = -1;
+        go(new URL(tm.items[0].url), 'replace', 0, false);
+      }
+    }, function () {
+      if (tm.asked === asked && tm.cats) tm.cats.removeAttribute('aria-busy');
+    });
+  }
+  function markTerms(tm) {
+    if (!tm.cats) return;
+    each(tm.cats.querySelectorAll('button'), function (b) {
+      var on = (b.getAttribute('data-path') || '') === (tm.filter || '');
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (on && b.scrollIntoView && tm.cats.scrollWidth > tm.cats.clientWidth) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    });
+  }
+  function termRail(tm) {
+    tm.cats = document.createElement('nav');
+    tm.cats.className = 'dnui-tm-cats';
+    tm.cats.setAttribute('aria-label', 'Filter by category');
+    var index = termIndex(tm), guessed = !index;
+    // (A category link seen: room kept for them at once, the card placed
+    // where it'll stay.)
+    if (index) root.classList.add('dnui-tm-has-cats');
+    termsAt(index || '/categories/').then(function (list) {
+      if (!stack || stack.tm !== tm) return;
+      if (!list.length) {
+        if (!guessed) { root.classList.remove('dnui-tm-has-cats'); refitSoon(0); }
+        return;
+      }
+      var label = document.createElement('div');
+      label.className = 'dnui-tm-cats-label';
+      label.textContent = 'Categories';
+      tm.cats.appendChild(label);
+      [{ name: 'All', path: '' }].concat(list).forEach(function (t) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = t.name;
+        b.setAttribute('data-path', t.path);
+        b.addEventListener('click', function () { if (!root.hasAttribute('data-dnui-vt')) filterTo(tm, t.path ? t : null); });
+        tm.cats.appendChild(b);
+      });
+      markTerms(tm);
+      if (guessed) { root.classList.add('dnui-tm-has-cats'); refitSoon(0); }
+      else placeFront();
+    });
+    document.body.appendChild(tm.cats);
+  }
   function indexIn(tm, p) {
     for (var i = 0; i < tm.items.length; i++) if (tm.items[i].path === p) return i;
     return -1;
@@ -1315,6 +1466,8 @@
     tm.back.setAttribute('aria-label', 'Back to ' + (listName || 'the list'));
     tm.back.addEventListener('click', function () { if (!root.hasAttribute('data-dnui-vt')) history.back(); });
     document.body.appendChild(tm.back);
+    stack.tm = tm;
+    termRail(tm);
     tm.el.addEventListener('click', function (e) {
       var l = e.target.closest && e.target.closest('.dnui-tm-layer');
       if (l) stepBy(+l.getAttribute('data-k'));
@@ -1386,9 +1539,11 @@
   function dropTimeline(keepStack) {
     var tm = stack && stack.tm;
     if (!tm) return;
-    tm.el.remove(); tm.arrows.remove(); if (tm.back) tm.back.remove();
+    tm.el.remove(); tm.arrows.remove(); if (tm.back) tm.back.remove(); if (tm.cats) tm.cats.remove();
     stack.tm = null;
     root.classList.remove('dnui-tm-on');
+    root.classList.remove('dnui-tm-has-cats');
+    ['--dnui-tm-cats-top', '--dnui-tm-back-w', '--dnui-tm-arrows-w'].forEach(function (k) { root.style.removeProperty(k); });
     if (keepStack) placeFront();
   }
   // A copy of an item as it was in its list (inside copies of what held
@@ -1707,6 +1862,9 @@
     var a = e.target.closest ? e.target.closest('a[href]') : null, url = target(a);
     if (!url) return;
     e.preventDefault();
+    // A category, from the stack: the stack shows its items.
+    var t = stack && stack.tm && termOf(url);
+    if (t) { if (!root.hasAttribute('data-dnui-vt')) filterTo(stack.tm, t); return; }
     from = cardOf(a);
     fromLink = a;
     // (In its place in history: Back from it is the list, as it was.)
