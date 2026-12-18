@@ -443,6 +443,27 @@
     root.style.setProperty('--dnui-front-gap', '0px');
     var first = main.getBoundingClientRect().top + window.scrollY;
     root.style.setProperty('--dnui-front-gap', Math.max(0, Math.round(stack.top + 22 + (stack.tm ? stack.tm.depth : 0) - first)) + 'px');
+    if (stack.tm) {
+      root.style.setProperty('--dnui-front-h', 'calc(100dvh - ' + Math.round(main.getBoundingClientRect().top + window.scrollY) + 'px)');
+      pin();
+    } else root.style.removeProperty('--dnui-front-h');
+  }
+  // A short item's pinned part at the card's foot all the same (a long
+  // one's sticks there as it scrolls).
+  var pinWatch = null;
+  function pin() {
+    var p = main.querySelector('[data-dnui-tm-pin]');
+    if (pinWatch) { pinWatch.disconnect(); pinWatch = null; }
+    if (!p) return;
+    p.style.removeProperty('margin-top');
+    if (!stack || !stack.tm) return;
+    var room = main.clientHeight - main.scrollHeight;
+    if (room > 0) p.style.marginTop = (parseFloat(getComputedStyle(p).marginTop) || 0) + room + 'px';
+    if (window.ResizeObserver && main.firstElementChild) {
+      var at = main, last = main.scrollHeight;
+      pinWatch = new ResizeObserver(function () { if (main === at && Math.abs(main.scrollHeight - last) > 1 && !root.hasAttribute('data-dnui-vt')) { last = main.scrollHeight; pin(); } });
+      pinWatch.observe(main.firstElementChild);
+    }
   }
   // (Its look stays while the list comes forward: the transition draws
   // it from there.)
@@ -455,7 +476,7 @@
     if (!keepLook) unlook();
   }
   function unlook() {
-    ['--dnui-page', '--dnui-behind-bg', '--dnui-front-gap', '--dnui-behind-top', '--dnui-behind-sy', '--dnui-behind-filter', '--dnui-stack-field', '--dnui-stack-shadow'].forEach(function (k) { root.style.removeProperty(k); });
+    ['--dnui-page', '--dnui-behind-bg', '--dnui-front-gap', '--dnui-front-h', '--dnui-behind-top', '--dnui-behind-sy', '--dnui-behind-filter', '--dnui-stack-field', '--dnui-stack-shadow'].forEach(function (k) { root.style.removeProperty(k); });
   }
   // The field behind cards: a shade below the page's own colour.
   function cardField() {
@@ -820,6 +841,9 @@
         // (Not from a link on the list that isn't in one of its cards: a
         // photo in a gallery opens as any page does, a card swapped in.)
         else if (fromList && !toList && !(fromLink && !from && main.contains(fromLink))) plan = style = 'stack';
+        // The item in front's own address (its date, say): it opens on its
+        // own, a card swapped in, the stack put away.
+        else if (stack && stack.tm && to === shown) back = along(url, back, shown);
         // Back to the list behind: the item goes, the list comes forward.
         else if (stack && (to === stack.path || stack.places.indexOf(to) >= 0)) plan = style = 'unstack';
         // An item from an item: the front card changes, the stack stays.
@@ -837,7 +861,7 @@
     var link = plan === 'stack' ? fromLink : null, going = plan === 'step' ? stack.tm.going : null, queue = null;
     if (stack && stack.tm) stack.tm.going = null;
     // Not stepping after all (cards turned off): it's a plain change of item.
-    if (going === null && stack && stack.tm && style !== 'step' && !listOf(path(url)) && stack.tm.items.some(function (it) { return it.path === path(url); })) going = { to: indexIn(stack.tm, path(url)), plain: true };
+    if (going === null && stack && stack.tm && style !== 'step' && path(url) !== shown && !listOf(path(url)) && stack.tm.items.some(function (it) { return it.path === path(url); })) going = { to: indexIn(stack.tm, path(url)), plain: true };
     from = null; fromLink = null;
     var styles = addStyles(doc, url.href);
     var hrefs = doc.querySelectorAll('script');
@@ -918,7 +942,8 @@
         // The stack behind, measured again now the page's own styles and
         // states are in (built before them, its layers showed the wrong
         // lines through the transition, then jumped once it settled).
-        if (built && stack.tm) layers();
+        if (built && stack.tm) { placeFront(); layers(); if (moving) cascade(); }
+        else if (stack && stack.tm) pin();
         if (plan === 'unstack') intoCard(fresh);
         if (typeof lining !== 'undefined' && lining) {
           var front = fresh.getBoundingClientRect(), page = markIn(fresh, front);
@@ -936,6 +961,8 @@
         root.removeAttribute('data-dnui-grow');
         root.style.removeProperty('--dnui-grow-radius');
         root.removeAttribute('data-dnui-into');
+        root.removeAttribute('data-dnui-into-card');
+        if (intoEl) { intoEl.style.removeProperty('view-transition-name'); intoEl = null; }
         intoing = null;
         root.style.removeProperty('--dnui-cards-field'); root.style.removeProperty('--dnui-cards-shadow');
         if (moving) { moving = false; still(false); }
@@ -1100,6 +1127,7 @@
     sheet().textContent = '@keyframes dnui-vt-into{70%{opacity:1}to{opacity:0;transform:translate(' + px(tx) + ',' + px(ty) + ') scale(' + k.toFixed(4) + ');'
       + 'clip-path:inset(' + px(t) + ' ' + px(f.width - l - w) + ' calc(100% - ' + px(t + h) + ') ' + px(l) + ' round ' + px((parseFloat(radius) || 22) / k) + ')}}';
   }
+  var intoEl = null;
   function intoCard(fresh) {
     if (!intoing) return;
     var found = null;
@@ -1110,10 +1138,33 @@
       if (c && fresh.contains(c) && c !== fresh) found = c;
     });
     if (found && inSight(found)) {
-      var r = found.getBoundingClientRect();
-      intoFrames(r, markIn(found, r), getComputedStyle(found).borderTopLeftRadius);
+      var r = found.getBoundingClientRect(), a = markIn(found, r), radius = getComputedStyle(found).borderTopLeftRadius;
+      intoFrames(r, a, radius);
+      if (moment) closeInto(found, r, a, radius);
     }
     intoing = null;
+  }
+  // The card named, and the page and the card drawn from where each
+  // starts to where it ends (in the card's own measure: the transition
+  // places it where the card is).
+  function closeInto(el, c, a, radius) {
+    var f = intoing.f, b = intoing.b, k = Math.max(.4, Math.min(1.6, a.w / b.w));
+    var px = function (n) { return Math.round(n * 10) / 10 + 'px'; };
+    var tx = c.left + c.width / 2 + a.x - f.left - k * (f.width / 2 + b.x), ty = c.top + a.y - f.top - k * b.y;
+    var dx = f.left - c.left, dy = f.top - c.top;
+    // (Only what of the page was in the window.)
+    var shown = Math.min(f.height, innerHeight - f.top);
+    var r = parseFloat(radius) || 22;
+    el.style.setProperty('view-transition-name', 'dnui-front');
+    intoEl = el;
+    root.setAttribute('data-dnui-into-card', '');
+    sheet().textContent = '@keyframes dnui-vt-shrink-old{from{transform:translate(' + px(dx) + ',' + px(dy) + ')}to{transform:translate(' + px(dx + tx) + ',' + px(dy + ty) + ') scale(' + k.toFixed(4) + ')}}'
+      + '@keyframes dnui-vt-shrink-new{from{transform:translate(' + px(dx - (dx + tx) / k) + ',' + px(dy - (dy + ty) / k) + ') scale(' + (1 / k).toFixed(4) + ')}}'
+      // (Its right and bottom from its far edges: the card may yet grow, a
+      // link card filled in, before it's pictured.)
+      + '@keyframes dnui-vt-close{from{clip-path:inset(' + px(Math.max(dy, -c.top)) + ' calc(100% - ' + px(dx + f.width) + ') calc(100% - ' + px(dy + shown) + ') ' + px(dx) + ' round 22px 22px 0px 0px)}'
+      + 'to{clip-path:inset(0px 0px 0px 0px round ' + px(r) + ')}}'
+      + 'html[data-dnui-into-card]::view-transition-old(dnui-front){width:' + px(f.width) + ';height:' + px(f.height) + '}';
   }
   function nameCard(c) {
     c.style.setProperty('view-transition-name', 'dnui-front');
@@ -1212,7 +1263,8 @@
     tm.arrows.appendChild(tm.older); tm.arrows.appendChild(tm.when); tm.arrows.appendChild(tm.newer);
     // Drawn in 3D where the browser can: the older arrow points back into
     // the stack, toward where it vanishes; the newer, turned round, out
-    // toward the visitor.
+    // toward the visitor. (Their colour read first, for the plain ones too.)
+    tintRGB();
     arrows3D(tm);
     // Back to the list, as it was.
     tm.back = document.createElement('button');
@@ -1255,6 +1307,7 @@
     root.removeAttribute('data-dnui-own-colour');
     placeFront();
     layers();
+    tintRGB();
     if (stack.tm.draw) stack.tm.draw();
   }
   function refitSoon(ms) {
@@ -1304,6 +1357,20 @@
       node = shell;
     }
     return { node: node, card: card };
+  }
+  // Opening: each item behind its own layer, arriving after the one
+  // before it, nearest first, as if receding back in time.
+  function cascade() {
+    var css = '', n = stack.tm.shown.length;
+    stack.tm.shown.forEach(function (l) {
+      var name = 'dnui-tm-c' + l.k;
+      l.el.style.setProperty('view-transition-name', name);
+      css += 'html[data-dnui-vt=stack]::view-transition-group(' + name + '){animation:none;z-index:-1}'
+        + 'html[data-dnui-vt=stack]::view-transition-new(' + name + '){animation:.42s cubic-bezier(.2,.75,.25,1) ' + (.2 + .09 * (l.k - 1)).toFixed(2) + 's both dnui-tm-recede}';
+    });
+    var el = document.getElementById('dnui-tm-cascade');
+    if (!el) { el = document.createElement('style'); el.id = 'dnui-tm-cascade'; document.head.appendChild(el); }
+    el.textContent = css;
   }
   function layers() {
     var tm = stack.tm, gaps = depths(), front = main.getBoundingClientRect();
@@ -1543,16 +1610,21 @@
     };
     return glArrows;
   }
+  // The arrows' colour: one that stands out from the page, the same on
+  // every item (not each one's tint): silver on a dark page, graphite on a
+  // light one, or the site's own (--dnui-tm-arrow-colour).
   function tintRGB() {
-    var x = document.createElement('canvas').getContext('2d');
-    x.fillStyle = '#7a5cff';
-    x.fillStyle = getComputedStyle(root).getPropertyValue('--dnui-tint').trim() || '#7a5cff';
-    x.fillRect(0, 0, 1, 1);
-    var d = x.getImageData(0, 0, 1, 1).data;
-    // Richer: pushed away from grey, and lifted a little so a dark tint
-    // still reads as a solid shape.
-    var rgb = [d[0] / 255, d[1] / 255, d[2] / 255], grey = (rgb[0] + rgb[1] + rgb[2]) / 3;
-    return rgb.map(function (c) { return Math.max(0, Math.min(1, grey + (c - grey) * 1.6)) * .82 + .1; });
+    var own = getComputedStyle(root).getPropertyValue('--dnui-tm-arrow-colour').trim(), dark = cardGlow() !== '', rgb;
+    if (own) {
+      var x = document.createElement('canvas').getContext('2d');
+      x.fillStyle = own;
+      x.fillRect(0, 0, 1, 1);
+      var d = x.getImageData(0, 0, 1, 1).data;
+      rgb = [d[0] / 255, d[1] / 255, d[2] / 255];
+    } else rgb = dark ? [.88, .89, .93] : [.17, .17, .21];
+    root.style.setProperty('--dnui-tm-ink', 'rgb(' + rgb.map(function (c) { return Math.round(c * 255); }).join(' ') + ')');
+    root.style.setProperty('--dnui-tm-arrow', dark && !own ? '#1b1b22' : '#fff');
+    return rgb;
   }
   function arrows3D(tm) {
     var draw = arrowRenderer();
@@ -1590,7 +1662,8 @@
     e.preventDefault();
     from = cardOf(a);
     fromLink = a;
-    go(url, true, 0, false);
+    // (In its place in history: Back from it is the list, as it was.)
+    go(url, stack && stack.tm && path(url) === shown ? 'replace' : true, 0, false);
   });
   window.addEventListener('popstate', function (e) {
     var state = e.state;

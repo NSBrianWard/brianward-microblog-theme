@@ -13,7 +13,7 @@
                         {{ if $.Title }}
                         <h1 class="p-name">{{ $.Title }}</h1>
                         {{ end }}
-                        <p class="post-meta"><time class="dt-published" datetime="{{ ($.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($.Date.Format "Jan 2, 2006") }}</time></p>
+                        <p class="post-meta"><a class="u-url" href="{{ $.RelPermalink }}"><time class="dt-published" datetime="{{ ($.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($.Date.Format "Jan 2, 2006") }}</time></a></p>
                     </header>
                     <article class="post-content e-content" data-dnui-video-links="" data-dnui-lightbox="" data-dnui-link-cards="">
                         {{ $.Content }}
@@ -24,7 +24,7 @@
                         {{ end }}
                     </article>
                     {{ if $.Params.categories }}
-                    <div class="post-categories">
+                    <div class="post-categories" data-dnui-tm-pin="">
                         <hr />
                         <b>Categories:</b>
                         {{ range $dnuiJ9, $dnuiV9 := $.Params.categories }}
