@@ -1440,11 +1440,19 @@
     var c = Array.prototype.filter.call(a.classList, function (x) { return /^[\w-]+$/.test(x); });
     return c.length ? 'a.' + c.join('.') : '';
   }
+  // A blog showing one kind of post (Articles or Posts, PostKinds): its
+  // stack steps through that kind only, on each of its pages.
+  function postKind(list) {
+    var d = list.ownerDocument;
+    if (!d || !d.querySelector('[data-dnui-kinds]')) return '';
+    try { var v = sessionStorage.getItem('dnui-post-kind'); return v === 'article' || v === 'post' ? v : ''; } catch (_) { return ''; }
+  }
   function queueOf(list, base, opened, a, kind) {
-    var key = kind !== undefined ? kind : linkKey(a), seen = {}, items = [];
+    var key = kind !== undefined ? kind : linkKey(a), seen = {}, items = [], only = postKind(list);
     each(list.querySelectorAll('li, article'), function (c) {
       var up = c.parentElement && c.parentElement.closest('li, article');
       if (up && list.contains(up)) return;
+      if (only && c.classList.contains('h-entry') && (c.querySelector('.p-name, h1') ? 'article' : 'post') !== only) return;
       var links = Array.prototype.filter.call(c.querySelectorAll('a[href]'), function (l) {
         var h = l.getAttribute('href') || '';
         if (h.charAt(0) === '#' || l.target && l.target !== '_self' || l.hasAttribute('download')) return false;
@@ -1686,11 +1694,14 @@
         b.type = 'button';
         b.textContent = t.name;
         b.setAttribute('data-path', t.path);
-        // All shows everything again; a category is chosen or let go, so
-        // several can be shown together.
-        b.addEventListener('click', function () {
+        // All shows everything again; a category is chosen on its own,
+        // or, with Ctrl, Command or Shift held, chosen or let go beside
+        // the others, so several can be shown together.
+        b.addEventListener('click', function (e) {
           if (root.hasAttribute('data-dnui-vt')) return;
-          if (t.path) toggleTerm(tm, t); else filterTo(tm, []);
+          if (!t.path) filterTo(tm, []);
+          else if (e.ctrlKey || e.metaKey || e.shiftKey) toggleTerm(tm, t);
+          else filterTo(tm, [t]);
         });
         chip.appendChild(b);
         chips.appendChild(chip);
@@ -2157,10 +2168,10 @@
     if (termIndexOf(url) && !root.hasAttribute('data-dnui-vt') && timeMachineAll(true, url)) return;
     // A category's page, from outside the stack: the stack of its items.
     if (!(stack && stack.tm) && termHome(url) && !root.hasAttribute('data-dnui-vt') && timeMachineTerm(true, url)) return;
-    // A category, from the stack: chosen or let go, the stack showing the
-    // items of those chosen. (Its own page is the stack too.)
+    // A category, from the stack: chosen on its own, the stack showing
+    // its items. (Its own page is the stack too.)
     var t = stack && stack.tm && termOf(url);
-    if (t) { if (!root.hasAttribute('data-dnui-vt')) toggleTerm(stack.tm, t); return; }
+    if (t) { if (!root.hasAttribute('data-dnui-vt')) filterTo(stack.tm, [t]); return; }
     // The item's own address (its date) outside the stack of items: it's
     // the page showing, read again in place (no card swap), where it was.
     if (!(stack && stack.tm) && path(url) === shown && !url.hash && !listOf(shown)) {

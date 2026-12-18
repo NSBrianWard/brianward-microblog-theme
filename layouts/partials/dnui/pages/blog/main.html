@@ -53,7 +53,14 @@
             {{ end }}
         </div>
         <div id="posts" class="page-content">
-            <h2 class="section-title">Blog</h2>
+            <div class="section-head">
+                <h2 class="section-title">Blog</h2>
+                <div data-dnui-kinds="" role="group" aria-label="Show">
+                    <button type="button" data-dnui-kind="article" aria-pressed="false">Articles</button>
+                    <button type="button" data-dnui-kind="" aria-pressed="true">All</button>
+                    <button type="button" data-dnui-kind="post" aria-pressed="false">Posts</button>
+                </div>
+            </div>
             <div class="wrapper">
                 <div class="home h-feed">
                     <ul class="post-list">
@@ -141,4 +148,5 @@
         <script src="/dnui/link-cards.js"></script>
         
         
+        <script src="/dnui/post-kinds.js"></script>
         <script src="/dnui/galleries.js"></script>

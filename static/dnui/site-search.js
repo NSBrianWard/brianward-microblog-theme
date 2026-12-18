@@ -135,17 +135,40 @@
       : isGroup(k) ? of.sort(function (a, b) { return a.n - b.n; })
       : of.sort(function (a, b) { return a.title.localeCompare(b.title); });
   }
+  // A tile for a result without a picture, marked with what it is.
+  var GLYPHS = {
+    post: '<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-7l-4.5 3.5V16.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5Z"/>',
+    article: '<path d="M7 3.5h7l4.5 4.5v11A1.5 1.5 0 0 1 17 20.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5Z"/><path d="M13.5 3.5V8.5h5M8.5 12.5h7M8.5 16h5"/>',
+    page: '<path d="M7 3.5h10A1.5 1.5 0 0 1 18.5 5v14a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5Z"/><path d="M8.5 8h7M8.5 11.5h7M8.5 15h4"/>',
+    category: '<path d="M4 4.5h7.2l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-4.6 4.6a1.5 1.5 0 0 1-2.1 0L4.5 11.2V4.5Z"/><circle cx="8.3" cy="8.3" r="1.3"/>',
+    group: '<path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.2l2 2H19a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5Z"/>'
+  };
+  function glyph(kind) {
+    var t = el('span', 'dnui-search-thumb dnui-search-glyph');
+    t.setAttribute('aria-hidden', 'true');
+    t.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+      + (GLYPHS[kind] || (isGroup(kind) ? GLYPHS.group : GLYPHS.page)) + '</svg>';
+    return t;
+  }
   function row(o, terms, n) {
     var li = el('li'), a = el('a', 'dnui-search-hit dnui-search-' + o.kind), main = el('span', 'dnui-search-main');
     li.id = 'dnui-search-' + n; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
     a.href = o.url; a.tabIndex = -1;
-    if (o.image) { var img = el('img', 'dnui-search-thumb'); img.src = o.image; img.alt = ''; img.loading = 'lazy'; a.appendChild(img); }
+    // Every row alike, on one grid: its picture, or a tile marked with
+    // its kind, then a line for its kind and date, one for its title and
+    // two for its words (three, without a title).
+    if (o.image) {
+      var img = el('img', 'dnui-search-thumb'); img.src = o.image; img.alt = ''; img.loading = 'lazy';
+      // (A picture that doesn't load leaves the tile.)
+      img.addEventListener('error', function () { if (img.parentNode) img.parentNode.replaceChild(glyph(o.kind), img); });
+      a.appendChild(img);
+    } else a.appendChild(glyph(o.kind));
     var about = o.kind === 'category' ? (o.count ? o.count + (o.count === 1 ? ' post' : ' posts') : '')
       : o.kind === 'page' || isGroup(o.kind) ? '' : [when(o.date)].concat(o.tags || []).filter(Boolean).join(' · ');
     var kind = [filter === 'all' ? '' : named(o.kind, true), about].filter(Boolean).join(' · ');
-    if (kind) main.appendChild(el('span', 'dnui-search-kind', kind));
+    main.appendChild(el('span', 'dnui-search-kind', kind || named(o.kind, true) || '\u00a0'));
     if (o.title) main.appendChild(marked(el('span', 'dnui-search-title'), o.title, terms));
-    if (o.text) main.appendChild(marked(el('span', 'dnui-search-snippet'), terms.length ? around(o, terms) : o.text.slice(0, 220), terms));
+    if (o.text) main.appendChild(marked(el('span', 'dnui-search-snippet' + (o.title ? '' : ' dnui-search-long')), terms.length ? around(o, terms) : o.text.slice(0, 220), terms));
     a.appendChild(main); li.appendChild(a);
     return li;
   }
