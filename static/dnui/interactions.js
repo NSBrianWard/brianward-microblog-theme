@@ -29,7 +29,8 @@
   }
   // Classes toggled on by an element marked data-dnui-dismiss (a menu):
   // they come off when the visitor taps elsewhere, follows a link in the
-  // target, or presses Esc.
+  // target (or a button there that goes on to something else: Search, say,
+  // not a switch), or presses Esc.
   var opened = [];
   function dismiss(o, refocus) {
     o.target.classList.remove(o.cls);
@@ -50,11 +51,15 @@
     opened.filter(stillOpen).forEach(function (o) { dismiss(o, true); });
     opened = [];
   });
-  document.addEventListener('click', function (e) {
+  // (Before anything else hears the click: the settings' gear keeps its
+  // click to itself.)
+  window.addEventListener('click', function (e) {
     opened = opened.filter(stillOpen).filter(function (o) {
-      if (!(o.target.contains(e.target) && e.target.closest('a[href]')) || o.el.contains(e.target)) return true;
+      if (!(o.target.contains(e.target) && e.target.closest('a[href], button:not([aria-pressed]):not([role="switch"])')) || o.el.contains(e.target)) return true;
       dismiss(o); return false;
     });
+  }, true);
+  document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('[data-dnui-do]') : null;
     if (!el) return;
     var target = targetOf(el);
@@ -100,7 +105,7 @@
         var ready = i.complete ? Promise.resolve() : new Promise(function (done) { i.addEventListener('load', done); i.addEventListener('error', done); });
         return ready.then(function () { return i.decode && i.naturalWidth ? i.decode().catch(function () {}) : null; });
       })),
-      new Promise(function (done) { setTimeout(done, 8000); })
+      new Promise(function (done) { setTimeout(done, 1200); })
     ]);
   }
   function enter(el) {
@@ -129,6 +134,8 @@
       var el = entry.target, effect = el.getAttribute('data-dnui-reveal');
       seen.unobserve(el);
       if (attention[effect]) { play(el, effect); return; }
+      // (Landing on a section: in at once, never waiting on its pictures.)
+      if (window.__dnuiSettling) { enter(el); return; }
       loaded(el).then(function () { enter(el); });
     });
   }, { threshold: 0, rootMargin: '0px 0px -6% 0px' }) : null;

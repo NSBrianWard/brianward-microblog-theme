@@ -253,11 +253,14 @@
   // or back to where it was), and only the address changes.
   function within(url, push, y) {
     steer();
+    dropHold();
+    unfold();
     var section = places()[path(url)];
     if (push) {
       save();
       history.pushState({ dnuiPage: true, n: ++step, y: 0 }, '', url.href);
     }
+    lastHash = location.hash;
     shown = path(url);
     markCurrent();
     var spot = url.hash ? document.getElementById(decodeURIComponent(url.hash.slice(1))) : section ? document.getElementById(section) : null;
@@ -952,9 +955,136 @@
   // Opened at a section: kept there as the page above it takes its room
   // (pictures loading late), for as long as it keeps moving (up to a few
   // seconds), until the visitor scrolls themselves.
+  // What's in the window as a page lands somewhere (a section, a place
+  // it was) shows at once: an entrance waiting there, on its pictures or
+  // on scripts still loading, would leave the window blank.
+  function showInView() {
+    var h = window.innerHeight;
+    each(document.querySelectorAll('[data-dnui-reveal]:not(.dnui-in)'), function (el) {
+      if (/^(pulse|shake|wobble)$/.test(el.getAttribute('data-dnui-reveal') || '')) return;
+      var r = el.getBoundingClientRect();
+      if (r.bottom < -40 || r.top > h + 40 || (!r.width && !r.height)) return;
+      el.style.transition = 'none';
+      el.classList.remove('dnui-waiting');
+      el.classList.add('dnui-in');
+      void el.offsetWidth;
+      requestAnimationFrame(function () { el.style.transition = ''; });
+    });
+  }
+  // Landing partway down a long page (a project on /projects/, from a
+  // search): what's above the place is folded away, not drawn at all, so
+  // the place is at the top of the page, where nothing above it can move
+  // it while the page loads, and the browser has only the rest to draw.
+  // It unfolds in place, the window staying on what it shows: once what's
+  // folded has its pictures (so it comes back the size it stays), or at
+  // once when the visitor heads up into it or to something in it.
+  var folded = null;
+  function fold(spot) {
+    folded = null;
+    root.classList.remove('dnui-folded');
+    var r = spot.getBoundingClientRect();
+    if (r.top + window.scrollY < window.innerHeight * 1.5) return false;
+    var els = [];
+    for (var el = spot; el && el.parentElement && el !== document.body; el = el.parentElement) {
+      if (el === main || !main.contains(el)) break;
+      for (var sib = el.previousElementSibling; sib; sib = sib.previousElementSibling) {
+        if (/^(SCRIPT|STYLE|TEMPLATE|LINK|META|DIALOG)$/.test(sib.tagName) || sib.hasAttribute('data-dnui-folded')) continue;
+        var cs = getComputedStyle(sib);
+        if (cs.display === 'none' || cs.position === 'fixed' || cs.position === 'absolute') continue;
+        els.push(sib);
+      }
+    }
+    if (!els.length) return false;
+    els.forEach(function (x) { x.setAttribute('data-dnui-folded', ''); });
+    var f = folded = { els: els, spot: spot, at: now() };
+    root.classList.add('dnui-folded');
+    note('fold', '#' + (spot.id || '') + ' ' + els.length);
+    // (Its pictures in, then unfolded when the page is idle.)
+    var waits = [];
+    els.forEach(function (x) {
+      each(x.querySelectorAll('img'), function (i) {
+        if (i.complete || i.loading === 'lazy') return;
+        waits.push(new Promise(function (ok) { i.addEventListener('load', ok); i.addEventListener('error', ok); }));
+      });
+    });
+    Promise.race([Promise.all(waits), new Promise(function (ok) { setTimeout(ok, 10000); })]).then(function () {
+      setTimeout(function () {
+        (window.requestIdleCallback || function (fn) { setTimeout(fn, 200); })(function () { if (folded === f) unfold(); }, { timeout: 1500 });
+      }, 600);
+    });
+    return true;
+  }
+  function unfold() {
+    var f = folded;
+    if (!f) return false;
+    folded = null;
+    var smooth = root.style.scrollBehavior, before = f.spot.getBoundingClientRect().top;
+    f.els.forEach(function (x) { x.removeAttribute('data-dnui-folded'); });
+    root.classList.remove('dnui-folded');
+    root.style.scrollBehavior = 'auto';
+    window.scrollBy({ top: f.spot.getBoundingClientRect().top - before, left: 0, behavior: 'instant' });
+    root.style.scrollBehavior = smooth;
+    note('unfold', '#' + (f.spot.id || '') + ' y=' + Math.round(window.scrollY));
+    keep(f.spot);
+    return true;
+  }
+  // An element kept where it is in the window a while (pictures above it
+  // still coming in), until the visitor scrolls.
+  function keep(el) {
+    var want = el.getBoundingClientRect().top, start = Date.now(), until = start + 1500, mine = false, began = now();
+    var kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    function moved(e) { if (e.type === 'wheel' && wheelRun <= began) return; mine = true; }
+    kinds.forEach(function (k) { window.addEventListener(k, moved, { passive: true }); });
+    (function again() {
+      if (mine || Date.now() > until || !el.isConnected) { kinds.forEach(function (k) { window.removeEventListener(k, moved); }); return; }
+      var off = Math.round(el.getBoundingClientRect().top - want);
+      if (Math.abs(off) > 1) {
+        var smooth = root.style.scrollBehavior;
+        root.style.scrollBehavior = 'auto';
+        window.scrollBy({ top: off, left: 0, behavior: 'instant' });
+        root.style.scrollBehavior = smooth;
+        until = Math.min(start + 6000, Date.now() + 1500);
+      }
+      requestAnimationFrame(again);
+    })();
+  }
+  // Heading up from the top of what's shown (a new scroll, a key, a drag),
+  // or to something folded: unfolded first.
+  window.addEventListener('wheel', function (e) {
+    if (folded && e.deltaY < 0 && window.scrollY <= 2 && wheelRun > folded.at) unfold();
+  }, { passive: true });
+  window.addEventListener('keydown', function (e) {
+    if (!folded || e.defaultPrevented || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '') || (e.target && e.target.isContentEditable)) return;
+    if (e.key === 'Home' || ((e.key === 'ArrowUp' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) && window.scrollY <= 2)) unfold();
+  });
+  var touchY = null;
+  window.addEventListener('touchstart', function (e) { touchY = e.touches[0] ? e.touches[0].clientY : null; }, { passive: true });
+  window.addEventListener('touchmove', function (e) {
+    if (folded && touchY !== null && e.touches[0] && e.touches[0].clientY - touchY > 8 && window.scrollY <= 2) unfold();
+  }, { passive: true });
+  window.addEventListener('click', function (e) {
+    if (!folded) return;
+    var a = e.target.closest && e.target.closest('a[href*="#"]');
+    if (!a) return;
+    var u = new URL(a.getAttribute('href'), location.href), el = null;
+    if (path(u) !== path(location)) return;
+    try { el = document.getElementById(decodeURIComponent(u.hash.slice(1))); } catch (_) {}
+    if (el && el.closest('[data-dnui-folded]')) unfold();
+  }, true);
+  // (What a landing did, for when one goes wrong: __dnuiNavLog in the console.)
+  function note(what, more) {
+    var log = window.__dnuiNavLog = window.__dnuiNavLog || [];
+    log.push(Math.round(performance.now()) + ' ' + what + (more ? ' ' + more : ''));
+    if (log.length > 60) log.shift();
+  }
+  // (Let go of at once when the page is sent somewhere else: Back to the
+  // top of it, say.)
+  var dropHold = function () {};
   function holdAt(el) {
     steer();
+    dropHold();
     var start = Date.now(), began = now(), until = start + 1500, mine = false, kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    dropHold = function () { mine = true; };
     // A scroll still coasting from before (the search's list flicked just
     // before a result was chosen) isn't the visitor's own, and doesn't move
     // this page either, even once the hold is over, until it stops.
@@ -964,8 +1094,12 @@
       window.removeEventListener('wheel', moved);
     }
     kinds.forEach(function (k) { window.addEventListener(k, moved, { passive: k !== 'wheel' }); });
-    // (Entrances come in at once meanwhile, rather than fading in late.)
+    // (Entrances come in at once meanwhile, rather than fading in late;
+    // what's in the window now, and as it settles, shows.)
     var mark = window.__dnuiSettling = {};
+    showInView();
+    [500, 1500, 3000].forEach(function (ms) { setTimeout(showInView, ms); });
+    note('hold', '#' + (el.id || ''));
     (function again() {
       if (mine || Date.now() > until) {
         kinds.forEach(function (k) { if (k !== 'wheel') window.removeEventListener(k, moved); });
@@ -979,7 +1113,7 @@
         var was = window.scrollY;
         window.scrollBy({ top: off, left: 0, behavior: 'instant' });
         root.style.scrollBehavior = smooth;
-        if (window.scrollY !== was) until = Math.min(start + 8000, Date.now() + 1500);
+        if (window.scrollY !== was) { until = Math.min(start + 8000, Date.now() + 1500); showInView(); }
       }
       requestAnimationFrame(again);
     })();
@@ -987,6 +1121,7 @@
 
   // (Keeping what else is there: a photo open full screen, say.)
   function save() {
+    unfold();
     var state = {};
     for (var k in (history.state || {})) state[k] = history.state[k];
     state.dnuiPage = true; state.n = state.n || 0; state.y = window.scrollY;
@@ -1055,7 +1190,7 @@
     // another of its items), or for another stack: kept, for Back to come
     // back to.
     var anew = plan === 'resume' && entering && entering.item === path(url);
-    if (stack && stack.tm && plan !== 'step' && plan !== 'unstack' && (anew || (!(going && going.plain) && path(url) !== shown))) park();
+    if (stack && stack.tm && plan !== 'step' && plan !== 'unstack' && (anew || (!(going && going.plain) && (path(url) !== shown || (push === true && !refreshing))))) park();
     var snap = plan === 'resume' ? (entering && entering.item === path(url) ? entering : parked[step]) : null;
     entering = null;
     refreshing = false;
@@ -1069,7 +1204,8 @@
         if (push === 'replace') history.replaceState({ dnuiPage: true, n: step, y: 0 }, '', url.href);
         else history.pushState({ dnuiPage: true, n: ++step, y: 0 }, '', url.href);
       }
-      var fresh, swapped = false, added = [];
+      lastHash = location.hash;
+      var fresh, swapped = false, added = [], landed = false;
       function swap() {
         if (swapped) return;
         swapped = true;
@@ -1140,6 +1276,8 @@
         // show the new page scrolling up from where the old one was).
         var smooth = root.style.scrollBehavior;
         root.style.scrollBehavior = 'auto';
+        folded = null; root.classList.remove('dnui-folded');
+        if (spot && (id || opens) && !built && !(stack && stack.tm)) fold(spot);
         if (spot) spot.scrollIntoView({ behavior: 'instant' });
         else window.scrollTo({ top: y || 0, left: 0, behavior: 'instant' });
         root.style.scrollBehavior = smooth;
@@ -1147,6 +1285,15 @@
         // (Kept there while what's above it loads: a section, or a place
         // named in the address, `/projects/#oscars-party`.)
         else if (spot && (id || opens)) holdAt(spot);
+        // Landed partway down: shown at once, before it's pictured, and
+        // looked at again as the page settles (its scripts in, the swap
+        // over), so nothing in the window is left waiting.
+        if (spot || y) {
+          landed = true;
+          showInView();
+          [400, 1200, 2500, 5000].forEach(function (ms) { setTimeout(showInView, ms); });
+        }
+        note('swap', path(url) + (id ? '#' + id : '') + ' y=' + Math.round(window.scrollY) + ' style=' + style + (plan ? ' plan=' + plan : ''));
         // Where it is now, at once: page states (past the opening, a
         // landing's bar) follow before the page is pictured.
         signal(fresh, 'dnui:viewplaced');
@@ -1166,6 +1313,8 @@
         if (moving) still(true);
       }
       function done() {
+        note('done', (moment && moment !== t) ? 'superseded' : '');
+        if (landed) showInView();
         // (Taken over by the next swap, which tidies up after itself: its
         // own look isn't undone.)
         if (moment && moment !== t) { moving = false; return; }
@@ -1217,7 +1366,10 @@
         momentLeft = left;
         t.finished.then(done, done);
         // A page that isn't drawing never takes the picture the transition waits for.
-        setTimeout(function () { if (!swapped) { try { t.skipTransition(); } catch (_) {} swap(); done(); } }, 400);
+        setTimeout(function () { if (!swapped) { note('watchdog', 'no picture'); try { t.skipTransition(); } catch (_) {} swap(); done(); } }, 400);
+        // Nor is a swap ever left half done: one still showing after four
+        // seconds is ended, the page shown as it is.
+        setTimeout(function () { if (moment === t && root.hasAttribute('data-dnui-vt')) { note('watchdog', 'stuck swap'); try { t.skipTransition(); } catch (_) {} done(); } }, 4000);
         return (t.updateCallbackDone || Promise.resolve()).then(function () { swap(); return { fresh: fresh, added: added }; },
                                                                    function () { swap(); return { fresh: fresh, added: added }; });
       }
@@ -1292,14 +1444,14 @@
   if (was && was.y && !location.hash) { window.scrollTo({ top: was.y, left: 0, behavior: 'instant' }); hold(was.y, 5000); }
   else if (opening && !location.hash) {
     var start = document.getElementById(opening);
-    if (start) { start.scrollIntoView({ behavior: 'instant', block: 'start' }); holdAt(start); }
+    if (start) { fold(start); start.scrollIntoView({ behavior: 'instant', block: 'start' }); holdAt(start); }
   }
   // Opened at a place on it (`/projects/#oscars-party`: a link shared, a
   // reload, a search without the card swap): held there as pictures load.
   else if (location.hash) {
     var named = null;
     try { named = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (_) {}
-    if (named) { named.scrollIntoView({ behavior: 'instant', block: 'start' }); holdAt(named); }
+    if (named) { fold(named); named.scrollIntoView({ behavior: 'instant', block: 'start' }); holdAt(named); }
   }
   step = (was && was.n) || 0;
   history.replaceState({ dnuiPage: true, n: step, y: window.scrollY }, '', location.href);
@@ -1577,10 +1729,15 @@
   // again): the item in front stays if it's among them; the ones behind
   // give way to theirs, falling back one after another.
   // (Anew: the kind of post shown changed, so every queue is read again.)
-  function filterTo(tm, terms, anew) {
+  // (From the start: opened as its own page would open, its newest in
+  // front, not the item that was.)
+  function filterTo(tm, terms, anew, fromStart) {
     terms = terms || [];
     var key = terms.map(function (t) { return t.path; }).sort().join('|');
-    if (!anew && (tm.filter || '') === key) return;
+    if (!anew && (tm.filter || '') === key) {
+      if (fromStart && !tm.none && tm.at > 0 && tm.items[0]) stepTo(tm, 0);
+      return;
+    }
     if (anew) tm.all = null;
     else if (!tm.filter && !tm.all) tm.all = { items: tm.items, next: tm.next, prev: tm.prev };
     tm.filter = key;
@@ -1617,14 +1774,14 @@
     }
     // (One kind only: enough of it read on to step through; the item in
     // front sought only if it's that kind.)
-    var kind = kindNow(), keep = !kind || !here || itemKind(here.el) === kind;
+    var kind = kindNow(), keep = !fromStart && (!kind || !here || itemKind(here.el) === kind);
     q.then(function (q) { return kind ? enough(q, 3, 12) : q; }).then(function (q) { return seek(q, here.path, keep ? 6 : 0); }).then(function (q) {
       if (!stack || stack.tm !== tm || tm.asked !== asked) return;
       tm.cats.removeAttribute('aria-busy');
       if (!q.items.length) { nothing(tm, terms, kind); return; }
       nothing(tm, null);
       if (!terms.length) tm.all = null;
-      var at = indexIn(q, here.path);
+      var at = fromStart ? (q.items[0].path === here.path ? 0 : -1) : indexIn(q, here.path);
       tm.items = q.items; tm.next = q.next; tm.prev = q.prev;
       tm.queued = null; tm.target = null;
       var gone = tm.shown.map(function (l) { return l.el; });
@@ -1780,14 +1937,15 @@
         b.type = 'button';
         b.textContent = t.name;
         b.setAttribute('data-path', t.path);
-        // All shows everything again; a category is chosen on its own,
-        // or, with Ctrl, Command or Shift held, chosen or let go beside
-        // the others, so several can be shown together.
+        // A category is opened, as its own page opens, its newest in front
+        // (All, every item's newest); with Ctrl, Command or Shift held it's
+        // chosen or let go beside the others, so several show together,
+        // the item in front staying if it's among them.
         b.addEventListener('click', function (e) {
           if (root.hasAttribute('data-dnui-vt')) return;
-          if (!t.path) filterTo(tm, []);
+          if (!t.path) filterTo(tm, [], false, true);
           else if (e.ctrlKey || e.metaKey || e.shiftKey) toggleTerm(tm, t);
-          else filterTo(tm, [t]);
+          else filterTo(tm, [t], false, true);
         });
         chip.appendChild(b);
         chips.appendChild(chip);
@@ -2258,7 +2416,7 @@
     // A category, from the stack: chosen on its own, the stack showing
     // its items. (Its own page is the stack too.)
     var t = stack && stack.tm && termOf(url);
-    if (t) { if (!root.hasAttribute('data-dnui-vt')) filterTo(stack.tm, [t]); return; }
+    if (t) { if (!root.hasAttribute('data-dnui-vt')) filterTo(stack.tm, [t], false, true); return; }
     // The item's own address (its date) outside the stack of items: it's
     // the page showing, read again in place (no card swap), where it was.
     if (!(stack && stack.tm) && path(url) === shown && !url.hash && !listOf(shown)) {
@@ -2269,8 +2427,9 @@
     }
     from = cardOf(a);
     fromLink = a;
-    // (In its place in history: Back from it is the list, as it was.)
-    go(url, stack && stack.tm && path(url) === shown ? 'replace' : true, 0, false);
+    // (The item's own address from the stack, its date: a page of its own
+    // in history, Back from it the stack again, at that item.)
+    go(url, true, 0, false);
   });
   // Each item that comes to the front: its categories marked as chosen.
   document.addEventListener('dnui:viewswap', function () { if (stack && stack.tm) markTerms(stack.tm); });
@@ -2281,18 +2440,49 @@
     var id = location.hash ? decodeURIComponent(location.hash.slice(1)) : '';
     var spot = id && document.getElementById(id);
     if (!spot) return;
+    // (Folded away, the browser couldn't go there: unfolded, then there.)
+    if (spot.closest('[data-dnui-folded]')) { unfold(); spot.scrollIntoView({ behavior: 'instant', block: 'start' }); }
     var done = false;
+    var hash = location.hash;
     function settle() {
       if (done) return;
       done = true;
       window.removeEventListener('scrollend', settle);
-      holdAt(spot);
+      if (location.hash === hash) holdAt(spot);
     }
     window.addEventListener('scrollend', settle);
     setTimeout(settle, 900);
   });
+  // Back (or Forward) within the page, from a place on it to where it was
+  // (`/projects/#oscars-party` back to `/projects/`): where it was when
+  // the place was gone to, or the place, without reading the page again.
+  var lastHash = location.hash;
+  function inPage(state) {
+    lastHash = location.hash;
+    dropHold();
+    if (state && state.dnuiPage) step = state.n || 0;
+    unfold();
+    steer();
+    var el = null;
+    try { el = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null; } catch (_) {}
+    var how = reduced() ? 'auto' : 'smooth';
+    note('in page', (location.hash || '(top)') + (state && typeof state.y === 'number' ? ' y=' + state.y : ''));
+    if (state && state.dnuiPage && typeof state.y === 'number') window.scrollTo({ top: state.y, left: 0, behavior: how });
+    else if (el) el.scrollIntoView({ behavior: how, block: 'start' });
+    else window.scrollTo({ top: 0, left: 0, behavior: how });
+  }
+  // (Where it was, kept as a place on it is gone to.)
+  window.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target.closest && e.target.closest('a[href*="#"]');
+    if (!a || (a.target && a.target !== '_self')) return;
+    var u = new URL(a.getAttribute('href'), location.href);
+    if (u.origin === location.origin && path(u) === path(location) && u.hash && u.hash !== location.hash) save();
+  }, true);
+  window.addEventListener('hashchange', function () { lastHash = location.hash; });
   window.addEventListener('popstate', function (e) {
     var state = e.state;
+    if (path(location) === shown && location.hash !== lastHash && !(stack && stack.tm) && !moment) { inPage(state); return; }
     if (!state || !state.dnuiPage) return;
     // Back to the page that's showing (from a photo opened full screen).
     if ((state.n || 0) === step && path(location) === shown) return;
