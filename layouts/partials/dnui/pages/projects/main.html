@@ -27,7 +27,7 @@
                             {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/projects/") "Type" "!=" "dnui") }}{{ $dnuiPages13 = partial "dnui/page-sections.html" (dict "content" (partial "dnui/page-html.html" .)) }}{{ end }}
                             {{ range $dnuiI13, $dnuiP13 := $dnuiPages13 }}
                             <section id="{{ with (index $dnuiP13 "id") }}{{ . }}{{ end }}" class="project" data-dnui-reveal="up">
-                              <h3>{{ with (index $dnuiP13 "title") }}{{ . }}{{ end }}</h3>
+                              <h3><a href="#{{ with (index $dnuiP13 "id") }}{{ . }}{{ end }}">{{ with (index $dnuiP13 "title") }}{{ . }}{{ end }}</a></h3>
                               <hr />
                               <div class="project-body">
                               {{ with (index $dnuiP13 "body") }}{{ . | safeHTML }}{{ end }}
