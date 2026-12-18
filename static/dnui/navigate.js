@@ -206,7 +206,7 @@
   // A page group's own router runs its pages.
   if (document.querySelector('.dnui-view[data-dnui-views]')) return;
   window.__dnuiNavigation = true;
-  var root = document.documentElement, cache = {}, order = [], loading = null, step = 0, steering = 0;
+  var root = document.documentElement, cache = {}, order = [], loading = null, step = 0, steering = 0, from = null;
   function each(list, fn) { Array.prototype.forEach.call(list, fn); }
   function bare(href) { var u = new URL(href, location.href); u.hash = ''; return u.href; }
   function reduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
@@ -793,6 +793,9 @@
     // the page, or its section). Another part of it coming forward
     // instead would flash in over the copy.
     var returning = plan === 'unstack' && push && stack && document.startViewTransition && !reduced() ? stack.y : 0, later = null;
+    // Opened from a card in the list: the card itself becomes the page.
+    var card = plan === 'stack' ? from : null, left = shown, cardBox = null, cardMark = null;
+    from = null;
     var styles = addStyles(doc, url.href);
     var hrefs = doc.querySelectorAll('script');
     return styles.ready.then(function () {
@@ -810,6 +813,8 @@
         fresh = document.importNode(next, true);
         added = applyShared(doc, next);
         if (moving) still(true);
+        // (Not in the list's copy behind: two of one name stop the transition.)
+        if (card) card.style.removeProperty('view-transition-name');
         var built = plan === 'stack' ? stackUp(leaving) : null;
         // The list coming forward again shows what it had shown: its
         // entrances don't play a second time.
@@ -825,10 +830,12 @@
         if (built) {
           unstack(true);
           stack = built;
+          if (cardBox) stack.card = { path: path(url), box: cardBox, radius: getComputedStyle(root).getPropertyValue('--dnui-grow-radius') || '22px' };
           document.body.appendChild(stack.el);
           stack.settle();
           root.classList.add('dnui-stacked');
           placeFront();
+          if (cardMark) line(cardMark, markIn(fresh, fresh.getBoundingClientRect()));
         } else if (plan !== 'restack') unstack(moving);
         shown = path(url);
         dropStyles(styles.wanted);
@@ -853,6 +860,9 @@
       function done() {
         root.removeAttribute('data-dnui-vt');
         root.removeAttribute('data-dnui-back');
+        root.removeAttribute('data-dnui-grow');
+        root.style.removeProperty('--dnui-grow-radius');
+        root.removeAttribute('data-dnui-into');
         root.style.removeProperty('--dnui-cards-field'); root.style.removeProperty('--dnui-cards-shadow');
         if (moving) { moving = false; still(false); }
         if (!stack) unlook();
@@ -875,6 +885,11 @@
         markCurrent();
         still(true);
         if (back) root.setAttribute('data-dnui-back', '');
+        if (card && !inSight(card)) card = null;
+        if (card) { cardBox = card.getBoundingClientRect(); cardMark = markIn(card, cardBox); nameCard(card); }
+        // Back to the list it came from, where it was: the page shrinks
+        // into its card (the list's copy has it there), fading as it lands.
+        if (plan === 'unstack' && stack && stack.card && stack.card.path === left && y === stack.y) into(stack.card);
         var t = document.startViewTransition(swap);
         t.finished.then(done, done);
         // A page that isn't drawing never takes the picture the transition waits for.
@@ -945,12 +960,54 @@
     get(location.href).then(function (page) { if (!sent) remember(new DOMParser().parseFromString(page.text, 'text/html')); }, function () {});
   });
 
+  // A card in the main part (a list's item) that a link is in.
+  function cardOf(el) {
+    var c = el && el.closest ? el.closest('li, article') : null;
+    return c && main.contains(c) && c !== main ? c : null;
+  }
+  function inSight(el) {
+    var r = el.getBoundingClientRect();
+    return r.width > 0 && r.width < innerWidth - 1 && r.bottom > 0 && r.top < innerHeight;
+  }
+  // Where a card's or a page's first words are, from its top and middle.
+  function markIn(el, box) {
+    var m = el.querySelector('h1, h2, h3, p');
+    if (!m) return null;
+    var r = m.getBoundingClientRect();
+    return { x: r.left - (box.left + box.width / 2), y: r.top - box.top };
+  }
+  // The card's words and the page's start in one place, and move apart
+  // together as the card grows: one thing changing, not two crossing.
+  function line(a, b) {
+    var sheet = document.getElementById('dnui-into');
+    if (!sheet) { sheet = document.createElement('style'); sheet.id = 'dnui-into'; document.head.appendChild(sheet); }
+    if (!b) { sheet.textContent = ''; return; }
+    var dx = Math.round(b.x - a.x), dy = Math.round(b.y - a.y);
+    sheet.textContent = '@keyframes dnui-vt-grow-new{from{object-position:calc(50% - ' + dx + 'px) ' + (-dy) + 'px}}'
+      + '@keyframes dnui-vt-grow-old{to{object-position:calc(50% + ' + dx + 'px) ' + dy + 'px}}';
+  }
+  // The page drawn going into a card's box on the screen.
+  function into(card) {
+    var f = main.getBoundingClientRect(), c = card.box, sheet = document.getElementById('dnui-into');
+    if (!sheet) { sheet = document.createElement('style'); sheet.id = 'dnui-into'; document.head.appendChild(sheet); }
+    var px = function (n) { return Math.round(n) + 'px'; };
+    sheet.textContent = '@keyframes dnui-vt-into{70%{opacity:1}to{opacity:0;transform:translateY(' + px(c.top - f.top) + ');'
+      + 'clip-path:inset(0px ' + px(f.right - c.right) + ' calc(100% - ' + px(c.height) + ') ' + px(c.left - f.left) + ' round ' + card.radius + ')}}';
+    root.setAttribute('data-dnui-into', '');
+  }
+  function nameCard(c) {
+    c.style.setProperty('view-transition-name', 'dnui-front');
+    root.setAttribute('data-dnui-grow', '');
+    var r = getComputedStyle(c).borderTopLeftRadius;
+    if (r && parseFloat(r) > 0) root.style.setProperty('--dnui-grow-radius', r);
+  }
   // After a page group's router or any other handler.
   window.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    var url = target(e.target.closest ? e.target.closest('a[href]') : null);
+    var a = e.target.closest ? e.target.closest('a[href]') : null, url = target(a);
     if (!url) return;
     e.preventDefault();
+    from = cardOf(a);
     go(url, true, 0, false);
   });
   window.addEventListener('popstate', function (e) {
@@ -960,6 +1017,7 @@
     if ((state.n || 0) === step && path(location) === shown) return;
     var back = (state.n || 0) < step;
     step = state.n || 0;
+    from = null;
     go(new URL(location.href), false, state.y || 0, back);
   });
   // Scrolled from one of a page's addresses to another (from the landing
