@@ -527,7 +527,7 @@
         s.shown = '';
         s.still(scrub);
       }
-      var m = JSON.stringify({ type: 'poster', id: id, data: data });
+      var m = JSON.stringify({ type: 'poster', id: id, data: data, token: window.dnuiToken });
       var wk = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.dnui;
       if (wk) wk.postMessage(m); else if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(m);
       else location.href = 'about:blank#dnui-message=' + encodeURIComponent(m);

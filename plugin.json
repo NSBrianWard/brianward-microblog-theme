@@ -1,11 +1,11 @@
 {
-  "description" : "Brian Ward designed in DukeNukemUI: every template, style and file of the blog's design.",
+  "description" : "A blog design made in DukeNukemUI: every template, style and file of the blog's design.",
   "fields" : [
 
   ],
   "includes" : [
 
   ],
-  "title" : "Brian Ward Theme",
-  "version" : "1.0.178"
+  "title" : "DukeNukemUI Redesign",
+  "version" : "1.0.180"
 }

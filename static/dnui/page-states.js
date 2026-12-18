@@ -21,10 +21,17 @@
     last = y;
     // Past the opening: the page's first part (a landing, a hero) is at
     // least half scrolled away, its bottom above the middle of the window.
-    var main = document.querySelector('[data-dnui-main]') || document.body, opening = null;
-    for (var el = main.firstElementChild; el && !opening; el = el.nextElementSibling) {
-      if (!el.closest('[data-dnui-shared]') && !/^(SCRIPT|STYLE|TEMPLATE)$/.test(el.tagName) && el.getClientRects().length) opening = el;
+    // (A wrapper that draws no box, such as a data view showing one row, is
+    // looked into.)
+    function firstShown(parent) {
+      for (var el = parent.firstElementChild; el; el = el.nextElementSibling) {
+        if (el.closest('[data-dnui-shared]') || /^(SCRIPT|STYLE|TEMPLATE)$/.test(el.tagName)) continue;
+        if (el.getClientRects().length) return el;
+        if (getComputedStyle(el).display === 'contents') { var inner = firstShown(el); if (inner) return inner; }
+      }
+      return null;
     }
+    var opening = firstShown(document.querySelector('[data-dnui-main]') || document.body);
     root.classList.toggle('dnui-past-opening', !opening || opening.getBoundingClientRect().bottom <= window.innerHeight / 2);
     // The section in view: the last one whose top has passed a third of
     // the way down the window (or the last, at the bottom of the page).
