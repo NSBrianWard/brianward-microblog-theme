@@ -372,8 +372,34 @@
     }
     return next(0);
   }
+  // A category's own page (its first): the stack of its items instead,
+  // newest in front, it chosen.
+  function termHome(u) {
+    var t = termOf(u);
+    return t && termListOf(t.path) === t.path ? t : null;
+  }
+  function timeMachineTerm(push, url) {
+    var t = termHome(url);
+    if (cardsOff() || !t) { root.classList.remove('dnui-tm-opening'); return false; }
+    get(url.href).then(function (page) {
+      var doc = new DOMParser().parseFromString(page.text, 'text/html'), list = doc.querySelector('[data-dnui-main][data-dnui-timeline]');
+      var q = list && queueOf(list, page.url, null, null, '');
+      if (!q || !q.items.length) throw new Error('no items');
+      var title = list.querySelector('h1') || doc.querySelector('h1');
+      t.name = (title ? title.textContent : '').replace(/\s+/g, ' ').trim() || decodeURIComponent(t.path.split('/').slice(-2)[0]);
+      entering = { item: q.items[0].path, list: t.path, places: [], y: 0, entered: true,
+                   items: q.items, at: 0, next: q.next, prev: q.prev, key: q.key, picked: [t], filter: t.path, all: null };
+      from = null; fromLink = null;
+      go(new URL(q.items[0].url), push, 0, false);
+    }).catch(function () {
+      // (No items to stand: the page itself.)
+      root.classList.remove('dnui-tm-opening');
+      if (push === true) go(url, true, 0, false);
+    });
+    return true;
+  }
   function timeMachineAll(push, url) {
-    if (cardsOff()) return false;
+    if (cardsOff()) { root.classList.remove('dnui-tm-opening'); return false; }
     mainList().then(function (found) {
       var q = found.q;
       // (The list's own address: the blog's, of a page that has a second.)
@@ -385,6 +411,7 @@
       go(new URL(q.items[0].url), push, 0, false);
     }, function () {
       // (No such list: the page itself.)
+      root.classList.remove('dnui-tm-opening');
       if (push === true) go(url, true, 0, false);
     });
     return true;
@@ -1016,10 +1043,14 @@
     var link = plan === 'stack' ? fromLink : null, going = plan === 'step' ? stack.tm.going : null, queue = null;
     if (stack && stack.tm) stack.tm.going = null;
     // Not stepping after all (cards turned off): it's a plain change of item.
-    if (going === null && stack && stack.tm && style !== 'step' && path(url) !== shown && !listOf(path(url)) && stack.tm.items.some(function (it) { return it.path === path(url); })) going = { to: indexIn(stack.tm, path(url)), plain: true };
+    // (Not Back or Forward out of the stack's place in history, to a page
+    // that's one of its items: that's the page as it was, on its own.)
+    if (going === null && stack && stack.tm && style !== 'step' && path(url) !== shown && !listOf(path(url)) && (push || step === stack.tm.n) && stack.tm.items.some(function (it) { return it.path === path(url); })) going = { to: indexIn(stack.tm, path(url)), plain: true };
     // Leaving the stack of items for another page (not the list, not
-    // another of its items): kept, for Back to come back to.
-    if (stack && stack.tm && plan !== 'step' && plan !== 'unstack' && !(going && going.plain) && path(url) !== shown) park();
+    // another of its items), or for another stack: kept, for Back to come
+    // back to.
+    var anew = plan === 'resume' && entering && entering.item === path(url);
+    if (stack && stack.tm && plan !== 'step' && plan !== 'unstack' && (anew || (!(going && going.plain) && path(url) !== shown))) park();
     var snap = plan === 'resume' ? (entering && entering.item === path(url) ? entering : parked[step]) : null;
     entering = null;
     refreshing = false;
@@ -1039,6 +1070,7 @@
         swapped = true;
         each(main.querySelectorAll('video, audio'), function (m) { try { m.pause(); } catch (_) {} });
         signal(main, 'dnui:viewhide');
+        root.classList.remove('dnui-tm-opening');
         var leaving = main;
         fresh = document.importNode(next, true);
         added = applyShared(doc, next);
@@ -1255,6 +1287,8 @@
   // Opened at the page of every category: the stack instead, in its place
   // in history.
   if (termIndexOf(location)) timeMachineAll('replace', new URL(location.href));
+  // Opened at a category's page: the stack of its items, it chosen.
+  else if (termHome(location)) timeMachineTerm('replace', new URL(location.href));
   // What the server sent for this page, to compare shared blocks with.
   (window.requestIdleCallback || function (fn) { setTimeout(fn, 1200); })(function () {
     get(location.href).then(function (page) { if (!sent) remember(new DOMParser().parseFromString(page.text, 'text/html')); }, function () {});
@@ -1617,10 +1651,12 @@
     });
   }
   // Out of the stack, to a category's own page.
+  // (Its page is the stack of its items: the stack again, of only its.)
   function openTerm(href) {
     if (root.hasAttribute('data-dnui-vt')) return;
     from = null; fromLink = null;
-    go(new URL(href, location.href), true, 0, false);
+    var u = new URL(href, location.href);
+    if (!timeMachineTerm(true, u)) go(u, true, 0, false);
   }
   function termRail(tm) {
     tm.cats = document.createElement('nav');
@@ -2138,6 +2174,8 @@
     e.preventDefault();
     // Every category: the stack of every item, All chosen.
     if (termIndexOf(url) && !root.hasAttribute('data-dnui-vt') && timeMachineAll(true, url)) return;
+    // A category's page, from outside the stack: the stack of its items.
+    if (!(stack && stack.tm) && termHome(url) && !root.hasAttribute('data-dnui-vt') && timeMachineTerm(true, url)) return;
     // A category, from the stack: chosen or let go, the stack showing the
     // items of those chosen; its chip's button opens its own page.
     var t = stack && stack.tm && termOf(url);
