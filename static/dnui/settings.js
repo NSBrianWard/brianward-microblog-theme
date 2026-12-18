@@ -98,7 +98,7 @@
     var first = panel.querySelector('button, a[href], input, select, [tabindex]:not([tabindex="-1"])');
     if (first) setTimeout(function () { try { first.focus({ preventScroll: true }); } catch (_) {} }, 60);
   }
-  function close(focus) {
+  function close(focus, then) {
     if (!shown) return;
     shown = false;
     root.classList.remove('dnui-settings-open');
@@ -112,7 +112,7 @@
       if (it.sheet) { st.borderRadius = '0px'; st.boxShadow = '0 0 0 rgb(0 0 0/0)'; }
     });
     if (focus && toggle && toggle.focus) try { toggle.focus({ preventScroll: true }); } catch (_) {}
-    wait(finish);
+    wait(function () { finish(); if (then) then(); });
   }
   // Each part as it was, the panel back where it lives.
   function finish() {
@@ -133,8 +133,10 @@
     if (home && panel) { var at = home[0]; if (at && at.isConnected) at.insertBefore(panel, home[1] && home[1].parentNode === at ? home[1] : null); }
     home = null;
   }
-  // A click on the page (not on the settings) brings it forward, and goes
-  // no further: the page is only a picture of itself just now.
+  // A click on the page (not on the settings) brings it forward, then does
+  // what it was for (a link opens, a button presses) once the page is
+  // itself again; a click on nothing in particular only brings it forward.
+  var ACT = 'a[href], button, input, select, textarea, label, summary, [role=button], [role=link], [role=tab], [onclick], [tabindex]:not([tabindex="-1"])';
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest(TOGGLE);
     if (b) { e.preventDefault(); e.stopPropagation(); if (shown) close(true); else open(b); return; }
@@ -144,7 +146,15 @@
       return;
     }
     e.preventDefault(); e.stopPropagation();
-    close(false);
+    var act = e.target.closest && e.target.closest(ACT);
+    if (act && act.closest('.dnui-settings-sheet')) act = null;
+    var how = { bubbles: true, cancelable: true, view: window, button: e.button, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey };
+    close(false, act ? function () {
+      if (!act.isConnected) return;
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(act.tagName)) { try { act.focus(); } catch (_) {} }
+      if (act.tagName === 'INPUT' && /^(text|search|email|url|tel|password|number)$/i.test(act.type)) return;
+      act.dispatchEvent(new MouseEvent('click', how));
+    } : null);
   }, true);
   document.addEventListener('keydown', function (e) { if (shown && e.key === 'Escape') { e.preventDefault(); close(true); } });
   window.addEventListener('resize', function () { if (shown) close(false); });

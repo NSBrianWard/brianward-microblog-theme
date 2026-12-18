@@ -18,7 +18,7 @@
 </head>
 <body>
 {{ block "dnui-header" . }}{{ if not (in .Params.dnui_hide "header") }}{{ partial "dnui/header.html" . }}{{ end }}{{ end }}
-<div data-dnui-main="cards" data-dnui-tint="auto">
+<div data-dnui-main="cards" data-dnui-tint="auto" data-dnui-timeline>
 {{ block "main" . }}{{ end }}
 </div>
 {{ block "dnui-footer" . }}{{ if not (in .Params.dnui_hide "footer") }}{{ partial "dnui/footer.html" . }}{{ end }}{{ end }}

@@ -206,7 +206,7 @@
   // A page group's own router runs its pages.
   if (document.querySelector('.dnui-view[data-dnui-views]')) return;
   window.__dnuiNavigation = true;
-  var root = document.documentElement, cache = {}, order = [], loading = null, step = 0, steering = 0, from = null;
+  var root = document.documentElement, cache = {}, order = [], loading = null, step = 0, steering = 0, from = null, fromLink = null;
   function each(list, fn) { Array.prototype.forEach.call(list, fn); }
   function bare(href) { var u = new URL(href, location.href); u.hash = ''; return u.href; }
   function reduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
@@ -425,12 +425,13 @@
   function placeFront() {
     root.style.setProperty('--dnui-front-gap', '0px');
     var first = main.getBoundingClientRect().top + window.scrollY;
-    root.style.setProperty('--dnui-front-gap', Math.max(0, Math.round(stack.top + 22 - first)) + 'px');
+    root.style.setProperty('--dnui-front-gap', Math.max(0, Math.round(stack.top + 22 + (stack.tm ? stack.tm.depth : 0) - first)) + 'px');
   }
   // (Its look stays while the list comes forward: the transition draws
   // it from there.)
   function unstack(keepLook) {
     if (!stack) return;
+    if (stack.tm) dropTimeline();
     stack.el.remove();
     stack = null;
     root.classList.remove('dnui-stacked');
@@ -794,8 +795,10 @@
       if (cardsOff()) style = 'fade';
       else {
         var to = path(url), fromList = listOf(shown), toList = listOf(to);
+        // A step through the list's items, older or newer.
+        if (stack && stack.tm && stack.tm.going) plan = style = 'step';
         // Paging through a section: no transition, it's the same place.
-        if (fromList && fromList === toList) style = 'none';
+        else if (fromList && fromList === toList) style = 'none';
         // An item from a list: stacked in front of it.
         else if (fromList && !toList) plan = style = 'stack';
         // Back to the list behind: the item goes, the list comes forward.
@@ -812,13 +815,19 @@
     var returning = plan === 'unstack' && push && stack && document.startViewTransition && !reduced() ? stack.y : 0, later = null;
     // Opened from a card in the list: the card itself becomes the page.
     var card = plan === 'stack' ? from : null, left = shown, cardBox = null, cardMark = null;
-    from = null;
+    var link = plan === 'stack' ? fromLink : null, going = plan === 'step' ? stack.tm.going : null, queue = null;
+    if (stack && stack.tm) stack.tm.going = null;
+    // Not stepping after all (cards turned off): it's a plain change of item.
+    if (going === null && stack && stack.tm && style !== 'step' && !listOf(path(url)) && stack.tm.items.some(function (it) { return it.path === path(url); })) going = { to: indexIn(stack.tm, path(url)), plain: true };
+    from = null; fromLink = null;
     var styles = addStyles(doc, url.href);
     var hrefs = doc.querySelectorAll('script');
     return styles.ready.then(function () {
       if (push) {
         save();
-        history.pushState({ dnuiPage: true, n: ++step, y: 0 }, '', url.href);
+        // A step in time takes the item's place in history: Back is the list.
+        if (push === 'replace') history.replaceState({ dnuiPage: true, n: step, y: 0 }, '', url.href);
+        else history.pushState({ dnuiPage: true, n: ++step, y: 0 }, '', url.href);
       }
       var fresh, swapped = false, added = [];
       function swap() {
@@ -832,6 +841,8 @@
         if (moving) still(true);
         // (Not in the list's copy behind: two of one name stop the transition.)
         if (card) card.style.removeProperty('view-transition-name');
+        // The list's items, to step through from the one opened.
+        if (plan === 'stack' && leaving.hasAttribute('data-dnui-timeline')) queue = queueOf(leaving, new URL(left, location.href).href, path(url), link);
         var built = plan === 'stack' ? stackUp(leaving, card) : null;
         // The list coming forward again shows what it had shown: its
         // entrances don't play a second time.
@@ -850,6 +861,7 @@
           document.body.appendChild(stack.el);
           stack.settle();
           root.classList.add('dnui-stacked');
+          if (queue) timeline(queue, leaving);
           placeFront();
           if (cardBox) {
             var front = fresh.getBoundingClientRect(), page = markIn(fresh, front);
@@ -857,7 +869,15 @@
                            radius: getComputedStyle(root).getPropertyValue('--dnui-grow-radius').trim() || '22px' };
             line(stack.card);
           }
+        } else if (plan === 'step' || (going && going.plain)) {
+          stack.tm.at = going.to;
+          layers();
+          if (moving && plan === 'step') nameStep(going, true);
+          // Back from here shrinks it into its own card, if that was in sight.
+          var it = stack.tm.items[going.to];
+          stack.card = it.box ? cardFor(it, fresh) : null;
         } else if (plan !== 'restack') unstack(moving);
+        else if (stack && stack.tm) dropTimeline(true);
         shown = path(url);
         dropStyles(styles.wanted);
         applyHead(doc, url);
@@ -877,6 +897,9 @@
         root.style.scrollBehavior = smooth;
         if (!spot && y) hold(y);
         else if (spot && opens && !id) holdAt(spot);
+        // Where it is now, at once: page states (past the opening, a
+        // landing's bar) follow before the page is pictured.
+        signal(fresh, 'dnui:viewplaced');
         // Named again now the page is in: what it hides, it hides.
         if (moving) still(true);
       }
@@ -888,6 +911,7 @@
         root.removeAttribute('data-dnui-into');
         root.style.removeProperty('--dnui-cards-field'); root.style.removeProperty('--dnui-cards-shadow');
         if (moving) { moving = false; still(false); }
+        if (stack && stack.tm) settleTimeline();
         if (!stack) unlook();
         if (later) {
           var to = later;
@@ -913,6 +937,7 @@
         // Back to the list it came from, where it was: the page shrinks
         // into its card (the list's copy has it there), fading as it lands.
         if (plan === 'unstack' && stack && stack.card && stack.card.path === left && y === stack.y) into(stack.card);
+        if (plan === 'step') nameStep(going, false);
         var t = document.startViewTransition(swap);
         t.finished.then(done, done);
         // A page that isn't drawing never takes the picture the transition waits for.
@@ -921,6 +946,7 @@
                                                                    function () { swap(); return { fresh: fresh, added: added }; });
       }
       swap();
+      if (stack && stack.tm) settleTimeline();
       return { fresh: fresh, added: added };
     }).then(function (shown) {
       // The new part's scripts, then those the page has that this one hasn't.
@@ -1035,6 +1061,234 @@
     var r = getComputedStyle(c).borderTopLeftRadius;
     if (r && parseFloat(r) > 0) root.style.setProperty('--dnui-grow-radius', r);
   }
+
+  // Stepping through a list's items (data-dnui-timeline): the one opened
+  // stands in front, the list's later items stacked behind it into the
+  // distance, as Time Machine stacks a window's past. The arrows (or a
+  // click on one behind) bring the next forward, or send this one back.
+  // Each step takes the item's place in history, so Back is the list.
+  // Past the list's last item its next page follows on, read ahead.
+  var tmId = 0;
+  function cleanCopy(el) {
+    each(el.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); });
+    if (el.removeAttribute) el.removeAttribute('id');
+    each(el.querySelectorAll('script, iframe, video, audio, object, embed, template, dialog'), function (x) { x.remove(); });
+    each(el.querySelectorAll('[data-dnui-reveal]'), function (x) { x.removeAttribute('data-dnui-reveal'); });
+    if (el.removeAttribute) el.removeAttribute('data-dnui-reveal');
+    each(el.querySelectorAll('[tabindex], a[href], button, input'), function (x) { x.setAttribute('tabindex', '-1'); });
+    each(el.querySelectorAll('img'), function (x) { x.classList.add('dnui-drawn'); x.loading = 'eager'; });
+  }
+  // A link's kind (its classes), to find the same link in each item.
+  function linkKey(a) {
+    if (!a) return '';
+    var c = Array.prototype.filter.call(a.classList, function (x) { return /^[\w-]+$/.test(x); });
+    return c.length ? 'a.' + c.join('.') : '';
+  }
+  function queueOf(list, base, opened, a, kind) {
+    var key = kind !== undefined ? kind : linkKey(a), seen = {}, items = [];
+    each(list.querySelectorAll('li, article'), function (c) {
+      var up = c.parentElement && c.parentElement.closest('li, article');
+      if (up && list.contains(up)) return;
+      var links = Array.prototype.filter.call(c.querySelectorAll('a[href]'), function (l) {
+        var h = l.getAttribute('href') || '';
+        if (h.charAt(0) === '#' || l.target && l.target !== '_self' || l.hasAttribute('download')) return false;
+        var u = new URL(h, base);
+        return u.origin === location.origin && !listOf(path(u)) && !/\/(categories|category|tags?)\//.test(u.pathname)
+          && !(/\.[a-z0-9]{1,5}$/i.test(u.pathname) && !/\.html?$/i.test(u.pathname));
+      });
+      var l = (key && links.filter(function (x) { return x.matches(key); })[0]) || links[0];
+      if (!l) return;
+      var u = new URL(l.getAttribute('href'), base), p = path(u);
+      if (seen[p]) return;
+      seen[p] = true;
+      var r = c.getBoundingClientRect && c.ownerDocument === document ? c.getBoundingClientRect() : null;
+      var it = { id: ++tmId, url: u.href, path: p, el: c, list: list, when: (c.querySelector('time') || {}).textContent || '' };
+      // Its place in the window, to shrink back into (Back), if it was in sight.
+      if (r && r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.width < innerWidth - 1) { it.box = r; it.mark = markIn(c, r); }
+      items.push(it);
+    });
+    var at = -1;
+    items.forEach(function (it, i) { if (it.path === opened) at = i; });
+    // (A page read ahead: all of its items.)
+    if (opened !== null && (at < 0 || items.length < 2)) return null;
+    var next = list.querySelector('a[rel~="next"]'), prev = list.querySelector('a[rel~="prev"]');
+    return { items: items, at: at, key: key,
+             next: next ? new URL(next.getAttribute('href'), base).href : null,
+             prev: prev ? new URL(prev.getAttribute('href'), base).href : null };
+  }
+  function indexIn(tm, p) {
+    for (var i = 0; i < tm.items.length; i++) if (tm.items[i].path === p) return i;
+    return -1;
+  }
+  function cardFor(it, fresh) {
+    var front = fresh.getBoundingClientRect(), page = markIn(fresh, front);
+    return { path: it.path, box: it.box, mark: it.mark, front: front, page: page, q: Math.max(.4, Math.min(1.6, it.mark.w / page.w)),
+             radius: getComputedStyle(it.el).borderTopLeftRadius || '22px' };
+  }
+  // How many stand behind, and how far apart (nearer, further apart).
+  function depths() {
+    var phone = innerWidth < 640;
+    return phone ? [22, 18, 14] : [32, 26, 21, 17];
+  }
+  function timeline(q, list) {
+    var tm = q, gaps = depths();
+    tm.depth = gaps.reduce(function (a, b) { return a + b; }, 0) + 6;
+    tm.el = document.createElement('div');
+    tm.el.className = 'dnui-tm';
+    tm.el.setAttribute('aria-hidden', 'true');
+    tm.arrows = document.createElement('div');
+    tm.arrows.className = 'dnui-tm-arrows';
+    tm.arrows.setAttribute('role', 'group');
+    tm.arrows.setAttribute('aria-label', 'Step through posts');
+    var arrow = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5.5 15.5 12 9l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    tm.older = document.createElement('button');
+    tm.older.type = 'button'; tm.older.className = 'dnui-tm-older'; tm.older.innerHTML = arrow;
+    tm.when = document.createElement('span');
+    tm.when.className = 'dnui-tm-when';
+    tm.newer = document.createElement('button');
+    tm.newer.type = 'button'; tm.newer.className = 'dnui-tm-newer'; tm.newer.innerHTML = arrow;
+    tm.older.addEventListener('click', function () { stepBy(1); });
+    tm.newer.addEventListener('click', function () { stepBy(-1); });
+    tm.arrows.appendChild(tm.older); tm.arrows.appendChild(tm.when); tm.arrows.appendChild(tm.newer);
+    tm.el.addEventListener('click', function (e) {
+      var l = e.target.closest && e.target.closest('.dnui-tm-layer');
+      if (l) stepBy(+l.getAttribute('data-k'));
+    });
+    stack.tm = tm;
+    root.classList.add('dnui-tm-on');
+    document.body.appendChild(tm.el);
+    document.body.appendChild(tm.arrows);
+    layers();
+  }
+  function dropTimeline(keepStack) {
+    var tm = stack && stack.tm;
+    if (!tm) return;
+    tm.el.remove(); tm.arrows.remove();
+    stack.tm = null;
+    root.classList.remove('dnui-tm-on');
+    if (keepStack) placeFront();
+  }
+  // A copy of an item as it was in its list (inside copies of what held
+  // it, so the list's styles still reach it), drawn as a page.
+  function copyOf(it) {
+    var node = (it.el.ownerDocument === document ? it.el : document.importNode(it.el, true)).cloneNode(true);
+    cleanCopy(node);
+    var card = node;
+    for (var p = it.el.parentElement; p && p !== it.list && p.tagName !== 'BODY'; p = p.parentElement) {
+      var shell = p.cloneNode(false);
+      shell.removeAttribute('id'); shell.removeAttribute('data-dnui-reveal');
+      shell.appendChild(node);
+      node = shell;
+    }
+    return { node: node, card: card };
+  }
+  function layers() {
+    var tm = stack.tm, gaps = depths(), front = main.getBoundingClientRect();
+    var top = stack.top + 22 + tm.depth, off = 0;
+    tm.el.textContent = '';
+    tm.shown = [];
+    for (var k = 1; k <= gaps.length; k++) {
+      var it = tm.items[tm.at + k];
+      off += gaps[k - 1];
+      if (!it) continue;
+      var s = 1 - k * (innerWidth < 640 ? .05 : .045);
+      var layer = document.createElement('div'), c = copyOf(it), inner = document.createElement('div');
+      layer.className = 'dnui-tm-layer';
+      layer.setAttribute('data-k', k);
+      layer.style.cssText = 'left:' + Math.round(front.left) + 'px;width:' + Math.round(front.width) + 'px;top:' + top + 'px;'
+        + 'transform:translateY(' + (-off) + 'px) scale(' + s.toFixed(4) + ');z-index:' + (gaps.length - k);
+      inner.className = 'dnui-tm-inner';
+      inner.appendChild(c.node);
+      layer.appendChild(inner);
+      // Furthest first, so nearer ones are drawn over them.
+      tm.el.insertBefore(layer, tm.el.firstChild);
+      // Its date (or first words) just inside the layer's top edge, where
+      // the layer shows above the one in front of it: the dates recede.
+      var at = c.card.querySelector('time, h1, h2, h3, p') || c.card;
+      var d = (at.getBoundingClientRect().top - inner.getBoundingClientRect().top) / s;
+      inner.style.marginTop = Math.round(Math.max(4, gaps[k - 1] * .22) - d) + 'px';
+      tm.shown.push({ it: it, el: layer, k: k });
+    }
+    var here = tm.items[tm.at];
+    tm.older.disabled = !tm.items[tm.at + 1] && !tm.next;
+    tm.newer.disabled = tm.at === 0 && !tm.prev;
+    tm.older.setAttribute('aria-label', tm.items[tm.at + 1] || !tm.next ? 'Older' : 'Older (next page)');
+    tm.newer.setAttribute('aria-label', 'Newer');
+    tm.older.title = 'Older'; tm.newer.title = 'Newer';
+    tm.when.textContent = here.when || ((tm.at + 1) + ' of ' + tm.items.length);
+  }
+  // Reads ahead: the items either side, and the list's next (or last)
+  // page when the end draws near.
+  function settleTimeline() {
+    var tm = stack.tm;
+    each(tm.el.querySelectorAll('.dnui-tm-layer'), function (l) { l.style.removeProperty('view-transition-name'); });
+    main.style.removeProperty('view-transition-name');
+    tm.arrows.style.removeProperty('view-transition-name');
+    [tm.at + 1, tm.at - 1].forEach(function (i) { if (tm.items[i]) get(tm.items[i].url).catch(function () {}); });
+    if (tm.at >= tm.items.length - 3) more(tm, 'next');
+    if (tm.at <= 1) more(tm, 'prev');
+  }
+  function more(tm, way) {
+    var href = tm[way];
+    if (!href || tm['loading' + way]) return tm['loading' + way] || Promise.resolve();
+    var p = tm['loading' + way] = get(href).then(function (page) {
+      if (!stack || stack.tm !== tm) return;
+      var doc = new DOMParser().parseFromString(page.text, 'text/html'), list = doc.querySelector('[data-dnui-main]');
+      if (!list) { tm[way] = null; return; }
+      var found = queueOf(list, page.url, null, null, tm.key), have = {};
+      tm.items.forEach(function (it) { have[it.path] = true; });
+      var fresh = found.items.filter(function (it) { delete it.box; return !have[it.path]; });
+      if (way === 'next') { tm.items = tm.items.concat(fresh); tm.next = found.next || null; }
+      else { tm.items = fresh.concat(tm.items); tm.at += fresh.length; tm.prev = found.prev || null; }
+      if (!root.hasAttribute('data-dnui-vt')) layers();
+    }).catch(function () { tm[way] = null; }).then(function () { tm['loading' + way] = null; });
+    return p;
+  }
+  function stepBy(n) {
+    var tm = stack && stack.tm;
+    if (!tm || loading || root.hasAttribute('data-dnui-vt')) return;
+    var j = tm.at + n;
+    if (!tm.items[j]) {
+      var way = n > 0 ? 'next' : 'prev';
+      if (!tm[way]) return;
+      var before = tm.items.length, at = tm.at;
+      more(tm, way).then(function () { if (stack && stack.tm === tm && tm.items.length > before) stepBy(n > 0 ? 1 : -1); });
+      return;
+    }
+    tm.going = { to: j, older: n > 0 };
+    go(new URL(tm.items[j].url), 'replace', 0, n < 0);
+  }
+  // Each item its own layer while it moves: the one leaving flies past
+  // the visitor (older) or comes in from there (newer); the rest move up
+  // or back one place, each into the next one's spot.
+  function nameStep(going, after) {
+    var tm = stack.tm, gaps = depths(), n = gaps.length, from = after ? (going.older ? going.to - 1 : going.to + 1) : tm.at;
+    var name = function (it) { return 'dnui-tm-' + it.id; };
+    var front = tm.items[tm.at];
+    main.style.viewTransitionName = name(front);
+    tm.shown.forEach(function (s) { s.el.style.viewTransitionName = name(s.it); });
+    tm.arrows.style.viewTransitionName = 'dnui-tm-arrows';
+    if (after) return;
+    var css = '', z = function (it, v) { css += '::view-transition-group(' + name(it) + '){z-index:' + v + '}'; };
+    for (var i = Math.max(0, from - 1); i <= Math.min(tm.items.length - 1, from + n + 1); i++) {
+      var d = Math.min(Math.abs(i - from), Math.abs(i - going.to));
+      z(tm.items[i], n + 1 - d);
+    }
+    var gone = going.older ? tm.items[from] : tm.items[from + n], come = going.older ? tm.items[going.to + n] : tm.items[going.to];
+    // The one changing between its copy in the stack and its page: the
+    // copy gives way quickly, so the words don't show twice.
+    var moved = going.older ? tm.items[going.to] : tm.items[from];
+    if (moved) css += '::view-transition-old(' + name(moved) + '){animation-duration:' + (going.older ? '.22s' : '.45s') + '}::view-transition-new(' + name(moved) + '){animation-duration:' + (going.older ? '.3s' : '.25s') + '}';
+    if (going.older) {
+      if (gone) css += '::view-transition-group(' + name(gone) + '){z-index:' + (n + 3) + '}::view-transition-old(' + name(gone) + '){animation:.6s cubic-bezier(.4,0,.2,1) both dnui-tm-out;transform-origin:50% 0}';
+      if (come) css += '::view-transition-new(' + name(come) + '){animation:.45s ease .2s both dnui-tm-appear;transform-origin:50% 0}';
+    } else {
+      if (come) css += '::view-transition-group(' + name(come) + '){z-index:' + (n + 3) + '}::view-transition-new(' + name(come) + '){animation:.6s cubic-bezier(.2,.8,.2,1) both dnui-tm-in;transform-origin:50% 0}';
+      if (gone) css += '::view-transition-old(' + name(gone) + '){animation:.3s ease both dnui-vt-fade-out}';
+    }
+    for (var h = 1; h <= 16; h++) css += '::view-transition-group(dnui-shared-' + h + '){z-index:' + (n + 10) + '}';
+    sheet().textContent = css;
+  }
   // After a page group's router or any other handler.
   window.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -1042,6 +1296,7 @@
     if (!url) return;
     e.preventDefault();
     from = cardOf(a);
+    fromLink = a;
     go(url, true, 0, false);
   });
   window.addEventListener('popstate', function (e) {
@@ -1051,7 +1306,7 @@
     if ((state.n || 0) === step && path(location) === shown) return;
     var back = (state.n || 0) < step;
     step = state.n || 0;
-    from = null;
+    from = null; fromLink = null;
     go(new URL(location.href), false, state.y || 0, back);
   });
   // Scrolled from one of a page's addresses to another (from the landing

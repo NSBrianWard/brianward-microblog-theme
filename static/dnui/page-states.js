@@ -56,6 +56,9 @@
   window.addEventListener('scroll', later, { passive: true });
   window.addEventListener('resize', later);
   document.addEventListener('dnui:viewshow', function () { last = window.scrollY || 0; later(); });
+  // A page loaded in place, scrolled where it opens: now, not a frame
+  // later (it's about to be pictured for its transition).
+  document.addEventListener('dnui:viewplaced', function () { last = window.scrollY || 0; update(); });
   window.addEventListener('load', later);
   update();
 })();

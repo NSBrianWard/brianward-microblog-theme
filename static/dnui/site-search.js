@@ -160,6 +160,7 @@
     choices(counts, r.terms.length ? r.hits.length : items.length);
     var n = 0;
     function add(parent, o) { shown.push(o); parent.appendChild(row(o, r.terms, n++)); }
+    status.classList.remove('dnui-search-quiet');
     if (!r.terms.length) {
       input.setAttribute('aria-expanded', filter === 'all' ? 'false' : 'true');
       if (filter === 'all') {
@@ -175,6 +176,7 @@
     var found = filter === 'all' ? r.hits : r.hits.filter(function (o) { return o.kind === filter; }), total = found.length;
     status.textContent = total ? (total === 1 ? '1 result' : (total > LIMIT && filter !== 'all' ? 'Top ' + LIMIT + ' of ' + total + ' results' : total + ' results'))
       : 'Nothing found for “' + q.trim() + '”' + (filter === 'all' ? '' : ' in ' + named(filter).toLowerCase());
+    status.classList.toggle('dnui-search-quiet', total > 0);
     input.setAttribute('aria-expanded', total ? 'true' : 'false');
     if (filter !== 'all') { found.slice(0, LIMIT).forEach(function (o) { add(list, o); }); return; }
     // All of them: in a group for each kind, the best first, a few of each.
