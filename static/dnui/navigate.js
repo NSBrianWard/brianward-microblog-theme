@@ -462,7 +462,10 @@
       // (The categories beside it: level with its top, or between Back and
       // the arrows.)
       root.style.setProperty('--dnui-tm-cats-top', Math.round(main.getBoundingClientRect().top + window.scrollY) + 'px');
-      if (stack.tm.back) root.style.setProperty('--dnui-tm-back-w', stack.tm.back.offsetWidth + 'px');
+      if (stack.tm.back) {
+        root.style.setProperty('--dnui-tm-back-w', stack.tm.back.offsetWidth + 'px');
+        root.style.setProperty('--dnui-tm-back-h', stack.tm.back.offsetHeight + 'px');
+      }
       if (stack.tm.arrows) root.style.setProperty('--dnui-tm-arrows-w', stack.tm.arrows.offsetWidth + 'px');
       pin();
     } else root.style.removeProperty('--dnui-front-h');
@@ -1258,7 +1261,9 @@
       if (seen[p]) return;
       seen[p] = true;
       var r = c.getBoundingClientRect && c.ownerDocument === document ? c.getBoundingClientRect() : null;
-      var it = { id: ++tmId, url: u.href, path: p, el: c, list: list, when: (c.querySelector('time') || {}).textContent || '' };
+      var stamp = c.querySelector('time[datetime]');
+      var it = { id: ++tmId, url: u.href, path: p, el: c, list: list, when: (c.querySelector('time') || {}).textContent || '',
+                 date: stamp ? Date.parse(stamp.getAttribute('datetime')) || 0 : 0 };
       // Its place in the window, to shrink back into (Back), if it was in sight.
       if (r && r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.width < innerWidth - 1) { it.box = r; it.mark = markIn(c, r); }
       items.push(it);
@@ -1324,27 +1329,64 @@
       return seek(q, p, left - 1);
     }, function () { q.next = null; return q; });
   }
-  // The stack filtered to one category's items (or all of them again): the
-  // item in front stays if it's among them; the ones behind give way to
-  // the category's, falling back one after another.
-  function filterTo(tm, t) {
-    var key = t ? t.path : '';
-    if ((tm.filter || '') === key) return;
-    if (!tm.filter) tm.all = { items: tm.items, next: tm.next, prev: tm.prev };
-    tm.filter = key;
-    var asked = tm.asked = (tm.asked || 0) + 1, here = tm.items[tm.at];
-    markTerms(tm);
-    tm.cats.setAttribute('aria-busy', 'true');
-    var q = t ? get(t.href).then(function (page) {
+  // A category's items, as a queue (its first page, and the pages after it).
+  function termQueue(tm, t) {
+    return get(t.href).then(function (page) {
       var doc = new DOMParser().parseFromString(page.text, 'text/html'), list = doc.querySelector('[data-dnui-main]');
       var f = list && queueOf(list, page.url, null, null, tm.key);
       return f ? { items: f.items, next: f.next, prev: f.prev, key: tm.key } : { items: [], next: null, prev: null, key: tm.key };
-    }) : Promise.resolve({ items: tm.all.items.slice(), next: tm.all.next, prev: tm.all.prev, key: tm.key });
+    });
+  }
+  // A queue with all its pages read (up to `left` more).
+  function drain(q, left) {
+    if (!q.next || left <= 0) return Promise.resolve(q);
+    return seek(q, '', 1).then(function (q) { return drain(q, left - 1); });
+  }
+  // A category chosen or let go (several may be): the stack shows the
+  // items of any of them.
+  function toggleTerm(tm, t) {
+    var picked = (tm.picked || []).slice(), i = -1;
+    picked.forEach(function (p, k) { if (p.path === t.path) i = k; });
+    if (i >= 0) picked.splice(i, 1); else picked.push(t);
+    filterTo(tm, picked);
+  }
+  // The stack filtered to the chosen categories' items (or all of them
+  // again): the item in front stays if it's among them; the ones behind
+  // give way to theirs, falling back one after another.
+  function filterTo(tm, terms) {
+    terms = terms || [];
+    var key = terms.map(function (t) { return t.path; }).sort().join('|');
+    if ((tm.filter || '') === key) return;
+    if (!tm.filter) tm.all = { items: tm.items, next: tm.next, prev: tm.prev };
+    tm.filter = key;
+    tm.picked = terms;
+    var asked = tm.asked = (tm.asked || 0) + 1, here = tm.items[tm.at];
+    markTerms(tm);
+    tm.cats.setAttribute('aria-busy', 'true');
+    var q;
+    if (!terms.length) q = Promise.resolve({ items: tm.all.items.slice(), next: tm.all.next, prev: tm.all.prev, key: tm.key });
+    else if (terms.length === 1) q = termQueue(tm, terms[0]);
+    else {
+      // Several: each one's items (every page of them), newest first.
+      q = Promise.all(terms.map(function (t) {
+        return termQueue(tm, t).then(function (q) { return drain(q, 12); }, function () { return { items: [] }; });
+      })).then(function (qs) {
+        var seen = {}, items = [], order = {};
+        (tm.all ? tm.all.items : []).forEach(function (it, k) { order[it.path] = k; });
+        qs.forEach(function (one) { one.items.forEach(function (it) { if (!seen[it.path]) { seen[it.path] = true; items.push(it); } }); });
+        var dated = items.every(function (it) { return it.date; });
+        items.sort(function (a, b) {
+          if (dated) return b.date - a.date;
+          return (a.path in order ? order[a.path] : 1e9) - (b.path in order ? order[b.path] : 1e9);
+        });
+        return { items: items, next: null, prev: null, key: tm.key };
+      });
+    }
     q.then(function (q) { return seek(q, here.path, 6); }).then(function (q) {
       if (!stack || stack.tm !== tm || tm.asked !== asked) return;
       tm.cats.removeAttribute('aria-busy');
       if (!q.items.length) return;
-      if (!t) tm.all = null;
+      if (!terms.length) tm.all = null;
       var at = indexIn(q, here.path);
       tm.items = q.items; tm.next = q.next; tm.prev = q.prev;
       tm.queued = null; tm.target = null;
@@ -1377,13 +1419,42 @@
       if (tm.asked === asked && tm.cats) tm.cats.removeAttribute('aria-busy');
     });
   }
+  var openIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5h6.5V10M12.2 3.8 3.5 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function isPicked(tm, p) {
+    return p ? (tm.picked || []).some(function (t) { return t.path === p; }) : !(tm.picked || []).length;
+  }
   function markTerms(tm) {
-    if (!tm.cats) return;
-    each(tm.cats.querySelectorAll('button'), function (b) {
-      var on = (b.getAttribute('data-path') || '') === (tm.filter || '');
+    if (tm.cats) each(tm.cats.querySelectorAll('button[data-path]'), function (b) {
+      var on = isPicked(tm, b.getAttribute('data-path') || '');
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       if (on && b.scrollIntoView && tm.cats.scrollWidth > tm.cats.clientWidth) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     });
+    // The item's own category links: chosen ones marked, each with a way to
+    // its page.
+    each(document.querySelectorAll('[data-dnui-main] a[href]'), function (a) {
+      if (a.closest('[data-dnui-shared]')) return;
+      var t = termOf(new URL(a.getAttribute('href'), location.href));
+      if (!t) return;
+      var on = isPicked(tm, t.path) && !!(tm.picked || []).length;
+      a.classList.toggle('dnui-tm-term-on', on);
+      if (on) a.setAttribute('aria-describedby', 'dnui-tm-picked'); else a.removeAttribute('aria-describedby');
+      if (!a.querySelector('.dnui-tm-term-open')) {
+        var o = document.createElement('span');
+        o.className = 'dnui-tm-term-open';
+        o.setAttribute('role', 'button');
+        o.tabIndex = 0;
+        o.title = 'Open its page';
+        o.setAttribute('aria-label', 'Open the ' + a.textContent.replace(/\s+/g, ' ').trim() + ' page');
+        o.innerHTML = openIcon;
+        a.appendChild(o);
+      }
+    });
+  }
+  // Out of the stack, to a category's own page.
+  function openTerm(href) {
+    if (root.hasAttribute('data-dnui-vt')) return;
+    from = null; fromLink = null;
+    go(new URL(href, location.href), true, 0, false);
   }
   function termRail(tm) {
     tm.cats = document.createElement('nav');
@@ -1403,19 +1474,46 @@
       label.className = 'dnui-tm-cats-label';
       label.textContent = 'Categories';
       tm.cats.appendChild(label);
+      // (For the item's links marked as chosen.)
+      var said = document.createElement('span');
+      said.id = 'dnui-tm-picked'; said.hidden = true; said.textContent = 'Showing';
+      tm.cats.appendChild(said);
       [{ name: 'All', path: '' }].concat(list).forEach(function (t) {
-        var b = document.createElement('button');
+        var chip = document.createElement('span'), b = document.createElement('button');
+        chip.className = 'dnui-tm-cat';
         b.type = 'button';
         b.textContent = t.name;
         b.setAttribute('data-path', t.path);
-        b.addEventListener('click', function () { if (!root.hasAttribute('data-dnui-vt')) filterTo(tm, t.path ? t : null); });
-        tm.cats.appendChild(b);
+        // All shows everything again; a category is chosen or let go, so
+        // several can be shown together.
+        b.addEventListener('click', function () {
+          if (root.hasAttribute('data-dnui-vt')) return;
+          if (t.path) toggleTerm(tm, t); else filterTo(tm, []);
+        });
+        chip.appendChild(b);
+        if (t.path) {
+          var o = document.createElement('a');
+          o.className = 'dnui-tm-cat-open';
+          o.href = t.href;
+          o.title = 'Open its page';
+          o.setAttribute('aria-label', 'Open the ' + t.name + ' page');
+          o.innerHTML = openIcon;
+          o.addEventListener('click', function (e) {
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault(); e.stopPropagation();
+            openTerm(t.href);
+          });
+          chip.classList.add('dnui-tm-cat-opens');
+          chip.appendChild(o);
+        }
+        tm.cats.appendChild(chip);
       });
       markTerms(tm);
       if (guessed) { root.classList.add('dnui-tm-has-cats'); refitSoon(0); }
       else placeFront();
     });
     document.body.appendChild(tm.cats);
+    markTerms(tm);
   }
   function indexIn(tm, p) {
     for (var i = 0; i < tm.items.length; i++) if (tm.items[i].path === p) return i;
@@ -1546,7 +1644,7 @@
     stack.tm = null;
     root.classList.remove('dnui-tm-on');
     root.classList.remove('dnui-tm-has-cats');
-    ['--dnui-tm-cats-top', '--dnui-tm-back-w', '--dnui-tm-arrows-w'].forEach(function (k) { root.style.removeProperty(k); });
+    ['--dnui-tm-cats-top', '--dnui-tm-back-w', '--dnui-tm-back-h', '--dnui-tm-arrows-w'].forEach(function (k) { root.style.removeProperty(k); });
     if (keepStack) placeFront();
   }
   // A copy of an item as it was in its list (inside copies of what held
@@ -1865,13 +1963,28 @@
     var a = e.target.closest ? e.target.closest('a[href]') : null, url = target(a);
     if (!url) return;
     e.preventDefault();
-    // A category, from the stack: the stack shows its items.
+    // A category, from the stack: chosen or let go, the stack showing the
+    // items of those chosen; its chip's button opens its own page.
     var t = stack && stack.tm && termOf(url);
-    if (t) { if (!root.hasAttribute('data-dnui-vt')) filterTo(stack.tm, t); return; }
+    if (t && e.target.closest('.dnui-tm-term-open')) { openTerm(url.href); return; }
+    if (t) { if (!root.hasAttribute('data-dnui-vt')) toggleTerm(stack.tm, t); return; }
+    // The item's own address (its date) outside the stack of items: it's
+    // the page showing, so nothing moves.
+    if (!(stack && stack.tm) && path(url) === shown && !url.hash && !listOf(shown)) return;
     from = cardOf(a);
     fromLink = a;
     // (In its place in history: Back from it is the list, as it was.)
     go(url, stack && stack.tm && path(url) === shown ? 'replace' : true, 0, false);
+  });
+  // Each item that comes to the front: its categories marked as chosen.
+  document.addEventListener('dnui:viewswap', function () { if (stack && stack.tm) markTerms(stack.tm); });
+  // A category chip's button, by keyboard.
+  document.addEventListener('keydown', function (e) {
+    var o = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.dnui-tm-term-open');
+    var a = o && o.closest('a[href]');
+    if (!a) return;
+    e.preventDefault(); e.stopPropagation();
+    openTerm(a.href);
   });
   window.addEventListener('popstate', function (e) {
     var state = e.state;
