@@ -93,6 +93,16 @@
   // once its pictures have loaded and decoded, so a picture never comes in
   // half drawn (one that fails, or takes too long, doesn't hold it back).
   var queue = 0;
+  // A fast swipe or fling shows what it passes at once: entrances are for
+  // reading pace, and a page swept past mid-fade (or waiting on pictures
+  // still on their way) reads as a page falling apart.
+  var lastY = window.scrollY, lastT = 0, rushUntil = 0;
+  window.addEventListener('scroll', function () {
+    var t = Date.now(), y = window.scrollY;
+    if (lastT && t > lastT && Math.abs(y - lastY) / (t - lastT) > 1.2) rushUntil = t + 300;
+    lastY = y; lastT = t;
+  }, { passive: true });
+  function rushing() { return Date.now() < rushUntil; }
   function loaded(el) {
     // Where pictures hold their place and settle in by themselves (pages
     // that load in place), the element needn't wait for them.
@@ -111,7 +121,7 @@
   function enter(el) {
     // A page settling on a section it opened at shows what comes into view
     // at once: no blank moment while the page above it takes its room.
-    if (window.__dnuiSettling) {
+    if (window.__dnuiSettling || rushing()) {
       el.style.transition = 'none';
       el.classList.remove('dnui-waiting');
       el.classList.add('dnui-in');
@@ -135,7 +145,7 @@
       seen.unobserve(el);
       if (attention[effect]) { play(el, effect); return; }
       // (Landing on a section: in at once, never waiting on its pictures.)
-      if (window.__dnuiSettling) { enter(el); return; }
+      if (window.__dnuiSettling || rushing()) { enter(el); return; }
       loaded(el).then(function () { enter(el); });
     });
   }, { threshold: 0, rootMargin: '0px 0px -6% 0px' }) : null;

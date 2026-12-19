@@ -26,10 +26,10 @@
                             {{ $dnuiPages13 := slice }}
                             {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/projects/") "Type" "!=" "dnui") }}{{ $dnuiPages13 = partial "dnui/page-sections.html" (dict "content" (partial "dnui/page-html.html" .)) }}{{ end }}
                             {{ range $dnuiI13, $dnuiP13 := $dnuiPages13 }}
-                            <section id="{{ with (index $dnuiP13 "id") }}{{ . }}{{ end }}" class="project" data-dnui-reveal="fade">
-                              <h3><a href="#{{ with (index $dnuiP13 "id") }}{{ . }}{{ end }}">{{ with (index $dnuiP13 "title") }}{{ . }}{{ end }}</a></h3>
-                              <hr />
-                              <div class="project-body">
+                            <section id="{{ with (index $dnuiP13 "id") }}{{ . }}{{ end }}" class="project">
+                              <h3 data-dnui-reveal="fade"><a href="#{{ with (index $dnuiP13 "id") }}{{ . }}{{ end }}">{{ with (index $dnuiP13 "title") }}{{ . }}{{ end }}</a></h3>
+                              <hr data-dnui-reveal="fade" />
+                              <div class="project-body" data-dnui-reveal="fade">
                               {{ with (index $dnuiP13 "body") }}{{ . | safeHTML }}{{ end }}
                               </div>
                               {{ if (index $dnuiP13 "images") }}
@@ -44,20 +44,20 @@
                               {{ range $dnuiJ15, $dnuiV15 := (index $dnuiP13 "videos") }}
                               {{ $dnuiU16 := trim (string $dnuiV15) " " }}{{ $dnuiY16 := "" }}{{ $dnuiM16 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU16 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU16 1 }}{{ $dnuiY16 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU16 1 }}{{ $dnuiY16 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU16 }}{{ $dnuiY16 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU16 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU16 }}{{ with findRE `/[0-9]+` $dnuiU16 }}{{ $dnuiM16 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
                               {{ if $dnuiY16 }}
-                              <figure class="dnui-figure">
+                              <figure class="dnui-figure" data-dnui-reveal="fade">
                               <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY16 }}?autoplay=1" data-dnui-title="Video">
                               <img src="https://i.ytimg.com/vi/{{ $dnuiY16 }}/hqdefault.jpg" alt="" loading="lazy" />
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                               </div>
                               </figure>
                               {{ else if $dnuiM16 }}
-                              <figure class="dnui-figure">
+                              <figure class="dnui-figure" data-dnui-reveal="fade">
                               <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM16 }}?autoplay=1" data-dnui-title="Video">
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                               </div>
                               </figure>
                               {{ else }}
-                              <figure class="dnui-figure">
+                              <figure class="dnui-figure" data-dnui-reveal="fade">
                               <video controls preload="metadata" src="{{ $dnuiV15 }}"></video>
                               </figure>
                               {{ end }}
@@ -104,7 +104,7 @@
   document.addEventListener('dnui:viewshow', check);
 })();</script>
         
-        <script src="/dnui/effects.js?v=1.0.290"></script>
-        <script src="/dnui/lite-video.js?v=1.0.290"></script>
-        <script src="/dnui/video-links.js?v=1.0.290"></script>
-        <script src="/dnui/galleries.js?v=1.0.290"></script>
+        <script src="/dnui/effects.js?v=1.0.292"></script>
+        <script src="/dnui/lite-video.js?v=1.0.292"></script>
+        <script src="/dnui/video-links.js?v=1.0.292"></script>
+        <script src="/dnui/galleries.js?v=1.0.292"></script>
