@@ -254,6 +254,7 @@
   function within(url, push, y) {
     steer();
     dropHold();
+    if (keeping) keeping();
     unfold();
     var section = places()[path(url)];
     if (push) {
@@ -429,7 +430,7 @@
     if (tm.n == null || tm.at < 0) return;
     parked[tm.n] = { item: shown, list: stack.path, places: stack.places, y: stack.y,
                      items: tm.items, at: tm.at, next: tm.next, prev: tm.prev, key: tm.key,
-                     picked: tm.picked, filter: tm.filter, all: tm.all, entered: stack.entered };
+                     picked: tm.picked, filter: tm.filter, all: tm.all, entered: stack.entered, first: tm.first };
   }
   // A stack of items with nothing drawn behind (as stepping has it), for
   // one come back to.
@@ -1026,17 +1027,31 @@
     window.scrollBy({ top: f.spot.getBoundingClientRect().top - before, left: 0, behavior: 'instant' });
     root.style.scrollBehavior = smooth;
     note('unfold', '#' + (f.spot.id || '') + ' y=' + Math.round(window.scrollY));
-    keep(f.spot);
+    keep(f.spot, f.els);
     return true;
   }
   // An element kept where it is in the window a while (pictures above it
-  // still coming in), until the visitor scrolls.
-  function keep(el) {
+  // still coming in: for as long as any of them is, lazy ones too, up to
+  // twenty seconds), until the visitor scrolls.
+  var keeping = null;
+  function keep(el, above) {
+    if (keeping) keeping();
     var want = el.getBoundingClientRect().top, start = Date.now(), until = start + 1500, mine = false, began = now();
+    var imgs = [];
+    (above || []).forEach(function (x) { each(x.querySelectorAll('img'), function (i) { imgs.push(i); }); });
+    var checked = 0;
+    function waiting() {
+      if (Date.now() - checked < 250) return true;
+      checked = Date.now();
+      imgs = imgs.filter(function (i) { return i.isConnected && !i.complete; });
+      return imgs.length > 0;
+    }
     var kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
     function moved(e) { if (e.type === 'wheel' && wheelRun <= began) return; mine = true; }
+    keeping = function () { mine = true; };
     kinds.forEach(function (k) { window.addEventListener(k, moved, { passive: true }); });
     (function again() {
+      if (imgs.length && Date.now() > until && Date.now() < start + 20000 && waiting()) until = Date.now() + 300;
       if (mine || Date.now() > until || !el.isConnected) { kinds.forEach(function (k) { window.removeEventListener(k, moved); }); return; }
       var off = Math.round(el.getBoundingClientRect().top - want);
       if (Math.abs(off) > 1) {
@@ -1186,7 +1201,7 @@
     // Not stepping after all (cards turned off): it's a plain change of item.
     // (Not Back or Forward out of the stack's place in history, to a page
     // that's one of its items: that's the page as it was, on its own.)
-    if (going === null && stack && stack.tm && style !== 'step' && path(url) !== shown && !listOf(path(url)) && (push || step === stack.tm.n) && stack.tm.items.some(function (it) { return it.path === path(url); })) going = { to: indexIn(stack.tm, path(url)), plain: true };
+    if (going === null && stack && stack.tm && style !== 'step' && path(url) !== shown && !listOf(path(url)) && stack.tm.items.some(function (it) { return it.path === path(url); })) going = { to: indexIn(stack.tm, path(url)), plain: true };
     // Leaving the stack of items for another page (not the list, not
     // another of its items), or for another stack: kept, for Back to come
     // back to.
@@ -1231,7 +1246,7 @@
           if (term) { term.name = named; queue.picked = [term]; queue.filter = term.path; queue.all = null; }
         }
         if (snap) queue = { items: snap.items.slice(), at: snap.at, next: snap.next, prev: snap.prev, key: snap.key,
-                            picked: snap.picked, filter: snap.filter, all: snap.all };
+                            picked: snap.picked, filter: snap.filter, all: snap.all, first: snap.first };
         var built = plan === 'stack' ? stackUp(leaving, card, !!queue) : snap ? lightStack(snap) : null;
         // The list coming forward again shows what it had shown: its
         // entrances don't play a second time.
@@ -1250,19 +1265,19 @@
           document.body.appendChild(stack.el);
           stack.settle();
           root.classList.add('dnui-stacked');
-          if (queue) { timeline(queue, leaving); stack.tm.n = step; }
+          if (queue) { timeline(queue, leaving); stack.tm.n = step; stack.tm.first = queue.first != null ? queue.first : step; }
           placeFront();
           // (The card's line is drawn once the page is where it opens.)
           var lining = !!cardBox;
         } else if (plan === 'step' || (going && going.plain)) {
           stack.tm.at = going.to;
+          stack.tm.n = step;
           layers();
           if (moving && plan === 'step') nameStep(going, true);
           // Back from here shrinks it into its own card, if that was in sight.
           var it = stack.tm.items[going.to];
           stack.card = it.box ? cardFor(it, fresh) : null;
-        } else if (plan !== 'restack') unstack(moving);
-        else if (stack && stack.tm) dropTimeline(true);
+        } else unstack(moving);
         shown = path(url);
         dropStyles(styles.wanted);
         applyHead(doc, url);
@@ -1434,8 +1449,17 @@
       if (loading !== token) return;
       if (push) location.href = url.href; else location.reload();
     }).then(function () {
-      if (loading === token) { loading = null; root.removeAttribute('aria-busy'); }
+      if (loading === token) { loading = null; root.removeAttribute('aria-busy'); flushStep(); }
     });
+  }
+  // A step asked for while the last was still settling (its pictures):
+  // taken now, not lost.
+  function flushStep() {
+    var tm = stack && stack.tm;
+    if (!tm || tm.queued == null || root.hasAttribute('data-dnui-vt') || tm.target != null) return;
+    var q = tm.queued;
+    tm.queued = null;
+    setTimeout(function () { if (stack && stack.tm === tm && !root.hasAttribute('data-dnui-vt') && !loading) stepTo(tm, q); else if (stack && stack.tm === tm) tm.queued = q; }, 0);
   }
 
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -1788,6 +1812,8 @@
       var gone = tm.shown.map(function (l) { return l.el; });
       function fresh() {
         if (!stack || stack.tm !== tm) return;
+        // (New layers: the old ones have faded away.)
+        tm.shown = [];
         layers();
         if (reduced()) return;
         tm.shown.forEach(function (l) {
@@ -1982,15 +2008,15 @@
     tm.arrows.className = 'dnui-tm-arrows';
     tm.arrows.setAttribute('role', 'group');
     tm.arrows.setAttribute('aria-label', 'Step through posts');
-    var arrow = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5.5 15.5 12 9l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    var arrow = function (d) { return '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; };
     tm.older = document.createElement('button');
-    tm.older.type = 'button'; tm.older.className = 'dnui-tm-older'; tm.older.innerHTML = arrow;
+    tm.older.type = 'button'; tm.older.className = 'dnui-tm-older'; tm.older.innerHTML = arrow('M12 19V5M6 11l6-6 6 6');
     tm.when = document.createElement('span');
     tm.when.className = 'dnui-tm-when';
     tm.newer = document.createElement('button');
-    tm.newer.type = 'button'; tm.newer.className = 'dnui-tm-newer'; tm.newer.innerHTML = arrow;
-    tm.older.addEventListener('click', function () { stepBy(1); });
-    tm.newer.addEventListener('click', function () { stepBy(-1); });
+    tm.newer.type = 'button'; tm.newer.className = 'dnui-tm-newer'; tm.newer.innerHTML = arrow('M12 5v14M6 13l6 6 6-6');
+    holdable(tm, tm.older, 1);
+    holdable(tm, tm.newer, -1);
     tm.arrows.appendChild(tm.older); tm.arrows.appendChild(tm.when); tm.arrows.appendChild(tm.newer);
     // Drawn in 3D where the browser can: the older arrow points back into
     // the stack, toward where it vanishes; the newer, turned round, out
@@ -2011,7 +2037,7 @@
     tm.back.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     tm.back.appendChild(document.createTextNode(listName || 'Back'));
     tm.back.setAttribute('aria-label', 'Back to ' + (listName || 'the list'));
-    tm.back.addEventListener('click', function () { if (!root.hasAttribute('data-dnui-vt')) history.back(); });
+    tm.back.addEventListener('click', function () { if (!root.hasAttribute('data-dnui-vt')) leave(tm, tm.back); });
     document.body.appendChild(tm.back);
     // A page of the site opposite Back (Archive), if the site marks one.
     var mark = document.querySelector('[data-dnui-tm-link][href]');
@@ -2091,8 +2117,35 @@
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || e.defaultPrevented || !stack || !stack.tm || root.hasAttribute('data-dnui-vt')) return;
     if (document.querySelector('dialog[open], .dnui-settings-open, [aria-modal=true]')) return;
-    history.back();
+    leave(stack.tm);
   });
+  // Back from the stack, once however often it's pressed: the clicks after
+  // the first (the button pressed again and again as the stack goes) do
+  // nothing, and don't fall through to what comes in under where it was.
+  var shield = null, vtEnded = 0;
+  function leave(tm, el) {
+    if (tm.leaving) return;
+    tm.leaving = true;
+    if (el) shield = { r: el.getBoundingClientRect(), until: Date.now() + 1200 };
+    // (Past every step taken in it, to where it was opened from.)
+    var by = tm.first != null ? tm.first - 1 - step : -1;
+    if (by < -1) history.go(by); else history.back();
+  }
+  new MutationObserver(function () { if (!root.hasAttribute('data-dnui-vt')) vtEnded = Date.now(); })
+    .observe(root, { attributes: true, attributeFilter: ['data-dnui-vt'] });
+  // While a card swap plays (and a moment after), or a step through the
+  // stack is on its way, the page coming in under it isn't clicked by mistake: a click meant for what was there does
+  // nothing. (The stack's arrows and cards still hurry a step along.)
+  window.addEventListener('click', function (e) {
+    var t = e.target, now = Date.now(), hit = false;
+    if (shield && now < shield.until && e.clientX >= shield.r.left - 8 && e.clientX <= shield.r.right + 8 && e.clientY >= shield.r.top - 8 && e.clientY <= shield.r.bottom + 8) {
+      shield.until = Math.max(shield.until, now + 700);
+      hit = true;
+    } else if ((root.hasAttribute('data-dnui-vt') || now - vtEnded < 400 || (stack && stack.tm && (stack.tm.target != null || stack.tm.queued != null || stack.tm.leaving))) && t.closest && !t.closest('.dnui-tm-arrows, .dnui-tm, .dnui-tm-back, .dnui-tm-link, .dnui-tm-cats, [data-dnui-shared]')) hit = true;
+    if (!hit) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
   function dropTimeline(keepStack) {
     var tm = stack && stack.tm;
     if (!tm) return;
@@ -2135,6 +2188,11 @@
   function layers() {
     var tm = stack.tm, gaps = depths(), front = main.getBoundingClientRect();
     var top = stack.top + 22 + tm.depth, off = 0;
+    // An item still behind after a step keeps its layer as it was (its
+    // pictures already drawn), only moved: built again, they'd snap in
+    // after the step, flickering.
+    var kept = {};
+    (tm.shown || []).forEach(function (l) { if (l.c) kept[l.it.path] = l; });
     tm.el.textContent = '';
     tm.shown = [];
     for (var k = 1; k <= gaps.length; k++) {
@@ -2142,14 +2200,15 @@
       off += gaps[k - 1];
       if (!it) continue;
       var s = 1 - k * (innerWidth < 640 ? .05 : .045);
-      var layer = document.createElement('div'), c = copyOf(it), inner = document.createElement('div');
+      var was = kept[it.path];
+      var layer = was ? was.el : document.createElement('div'), c = was ? was.c : copyOf(it), inner = was ? was.inner : document.createElement('div');
+      if (!was) each(c.node.querySelectorAll('img'), function (x) { x.loading = 'eager'; x.decoding = 'sync'; });
       layer.className = 'dnui-tm-layer';
       layer.setAttribute('data-k', k);
       layer.style.cssText = 'left:' + Math.round(front.left) + 'px;width:' + Math.round(front.width) + 'px;top:' + top + 'px;'
         + 'transform:translateY(' + (-off) + 'px) scale(' + s.toFixed(4) + ');z-index:' + (gaps.length - k);
       inner.className = 'dnui-tm-inner';
-      inner.appendChild(c.node);
-      layer.appendChild(inner);
+      if (!was) { inner.appendChild(c.node); layer.appendChild(inner); }
       // Furthest first, so nearer ones are drawn over them.
       tm.el.insertBefore(layer, tm.el.firstChild);
       // Its date (or first words) just inside the layer's top edge, where
@@ -2162,7 +2221,7 @@
       // never shows, even while the front card is still rising into place.
       var strip = Math.round(gaps[k - 1] / s) - m, fade = 'linear-gradient(#000 ' + (strip - 8) + 'px,transparent ' + strip + 'px)';
       inner.style.webkitMaskImage = fade; inner.style.maskImage = fade;
-      tm.shown.push({ it: it, el: layer, k: k });
+      tm.shown.push({ it: it, el: layer, k: k, c: c, inner: inner });
     }
     var here = tm.items[tm.at];
     tm.older.disabled = !tm.items[tm.at + 1] && !tm.next;
@@ -2179,7 +2238,9 @@
     each(tm.el.querySelectorAll('.dnui-tm-layer'), function (l) { l.style.removeProperty('view-transition-name'); });
     main.style.removeProperty('view-transition-name');
     tm.arrows.style.removeProperty('view-transition-name');
-    [tm.at + 1, tm.at - 1, tm.at + 2, tm.at - 2, tm.at + 3].forEach(function (i) { if (tm.items[i]) get(tm.items[i].url).catch(function () {}); });
+    // (Coasting, further along the way it's going.)
+    var near = tm.coast ? [1, 2, 3, 4, 5, 6].map(function (d) { return tm.at + d * tm.coast; }) : [tm.at + 1, tm.at - 1, tm.at + 2, tm.at - 2, tm.at + 3];
+    near.forEach(function (i) { if (tm.items[i]) get(tm.items[i].url).catch(function () {}); });
     topUp(tm);
     tm.target = null;
     if (tm.draw) tm.draw();
@@ -2187,7 +2248,7 @@
       var q = tm.queued;
       tm.queued = null;
       setTimeout(function () { if (stack && stack.tm === tm && !root.hasAttribute('data-dnui-vt')) stepTo(tm, q); }, 0);
-    }
+    } else if (tm.coast) coastOn(tm);
   }
   // Kept ahead: a good run of items behind the one in front (older) and a
   // few before it (newer), the list's pages read one after another until
@@ -2225,8 +2286,48 @@
   }
   // Clicked again while one is moving: that one hurries to its end and
   // the next goes on from there, however many clicks ahead.
+  // An arrow steps as it's pressed (not as it's let go), and held down it
+  // coasts on, step after step, until it's let go. (Enter or Space: one.)
+  function holdable(tm, btn, n) {
+    var timer = null, pressed = false;
+    function end() {
+      clearTimeout(timer);
+      if (tm.coast === n) { tm.coast = 0; tm.coasted = false; root.classList.remove('dnui-tm-coasting'); }
+    }
+    btn.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || btn.disabled) return;
+      pressed = true;
+      try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+      stepBy(n);
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        if (!stack || stack.tm !== tm) return;
+        tm.coast = n;
+        root.classList.add('dnui-tm-coasting');
+        // (The next one queued now, the rest as each lands.)
+        if (tm.queued == null) stepBy(n);
+      }, 380);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (k) { btn.addEventListener(k, end); });
+    btn.addEventListener('contextmenu', function (e) { if (pressed) e.preventDefault(); });
+    btn.addEventListener('click', function (e) {
+      if (pressed) { pressed = false; return; }
+      stepBy(n);
+    });
+  }
+  // Held: on to the next as soon as the step before has quite finished.
+  function coastOn(tm) {
+    var tries = 0;
+    setTimeout(function again() {
+      tries++;
+      if (!stack || stack.tm !== tm || !tm.coast) return;
+      if ((root.hasAttribute('data-dnui-vt') || tm.target != null) && tries < 120) { setTimeout(again, 16); return; }
+      stepBy(tm.coast);
+    }, 0);
+  }
   function stepBy(n) {
     var tm = stack && stack.tm;
+    note('step', n + ' at=' + (tm && tm.at) + ' q=' + (tm && tm.queued) + ' t=' + (tm && tm.target) + (tm && tm.coast ? ' coast=' + tm.coast : ''));
     if (!tm || tm.none) return;
     var base = tm.queued != null ? tm.queued : tm.target != null ? tm.target : tm.at, j = base + n;
     // (Reading on at once, from where it's going, not once it's there.)
@@ -2252,7 +2353,10 @@
     if (j === tm.at || !tm.items[j]) return;
     tm.target = j;
     tm.going = { to: j, older: j > tm.at };
-    go(new URL(tm.items[j].url), 'replace', 0, j < tm.at);
+    // Each step a place in history, Back stepping back through them; a run
+    // coasted through (an arrow held) one place, where it ends.
+    go(new URL(tm.items[j].url), tm.coasted ? 'replace' : true, 0, j < tm.at);
+    if (tm.coast) tm.coasted = true;
   }
   function hurry() {
     if (!moment || !document.getAnimations) return;
@@ -2280,14 +2384,16 @@
     var gone = going.older ? tm.items[from] : tm.items[from + n], come = going.older ? tm.items[going.to + n] : tm.items[going.to];
     // The one changing between its copy in the stack and its page: the
     // copy gives way quickly, so the words don't show twice.
+    // (Quicker than they were, and quicker still while an arrow is held.)
+    var f = stack.tm.coast ? .55 : .8, T = function (x) { return (x * f).toFixed(3) + 's'; };
     var moved = going.older ? tm.items[going.to] : tm.items[from];
-    if (moved) css += '::view-transition-old(' + name(moved) + '){animation-duration:' + (going.older ? '.16s' : '.32s') + '}::view-transition-new(' + name(moved) + '){animation-duration:' + (going.older ? '.22s' : '.18s') + '}';
+    if (moved) css += '::view-transition-old(' + name(moved) + '){animation-duration:' + T(going.older ? .16 : .32) + '}::view-transition-new(' + name(moved) + '){animation-duration:' + T(going.older ? .22 : .18) + '}';
     if (going.older) {
-      if (gone) css += '::view-transition-group(' + name(gone) + '){z-index:' + (n + 3) + '}::view-transition-old(' + name(gone) + '){animation:.42s cubic-bezier(.4,0,.2,1) both dnui-tm-out;transform-origin:50% 0}';
-      if (come) css += '::view-transition-new(' + name(come) + '){animation:.32s ease .12s both dnui-tm-appear;transform-origin:50% 0}';
+      if (gone) css += '::view-transition-group(' + name(gone) + '){z-index:' + (n + 3) + '}::view-transition-old(' + name(gone) + '){animation:' + T(.42) + ' cubic-bezier(.4,0,.2,1) both dnui-tm-out;transform-origin:50% 0}';
+      if (come) css += '::view-transition-new(' + name(come) + '){animation:' + T(.32) + ' ease ' + T(.12) + ' both dnui-tm-appear;transform-origin:50% 0}';
     } else {
-      if (come) css += '::view-transition-group(' + name(come) + '){z-index:' + (n + 3) + '}::view-transition-new(' + name(come) + '){animation:.42s cubic-bezier(.2,.8,.2,1) both dnui-tm-in;transform-origin:50% 0}';
-      if (gone) css += '::view-transition-old(' + name(gone) + '){animation:.22s ease both dnui-vt-fade-out}';
+      if (come) css += '::view-transition-group(' + name(come) + '){z-index:' + (n + 3) + '}::view-transition-new(' + name(come) + '){animation:' + T(.42) + ' cubic-bezier(.2,.8,.2,1) both dnui-tm-in;transform-origin:50% 0}';
+      if (gone) css += '::view-transition-old(' + name(gone) + '){animation:' + T(.22) + ' ease both dnui-vt-fade-out}';
     }
     for (var h = 1; h <= 16; h++) css += '::view-transition-group(dnui-shared-' + h + '){z-index:' + (n + 10) + '}';
     sheet().textContent = css;
@@ -2490,16 +2596,22 @@
   function inPage(state) {
     lastHash = location.hash;
     dropHold();
+    if (keeping) keeping();
     if (state && state.dnuiPage) step = state.n || 0;
     unfold();
     steer();
     var el = null;
     try { el = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null; } catch (_) {}
-    var how = reduced() ? 'auto' : 'smooth';
-    note('in page', (location.hash || '(top)') + (state && typeof state.y === 'number' ? ' y=' + state.y : ''));
-    if (state && state.dnuiPage && typeof state.y === 'number') window.scrollTo({ top: state.y, left: 0, behavior: how });
-    else if (el) el.scrollIntoView({ behavior: how, block: 'start' });
-    else window.scrollTo({ top: 0, left: 0, behavior: how });
+    var to = state && state.dnuiPage && typeof state.y === 'number' ? state.y : el ? el.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0) : 0;
+    // (Near: a smooth scroll. Far, across the page: there at once, as a
+    // place far down is opened, not a long scroll past everything between.)
+    var far = Math.abs(to - window.scrollY) > window.innerHeight * 1.5;
+    note('in page', (location.hash || '(top)') + ' y=' + Math.round(to) + (far ? ' far' : ''));
+    var smooth = root.style.scrollBehavior;
+    if (far || reduced()) root.style.scrollBehavior = 'auto';
+    window.scrollTo({ top: to, left: 0, behavior: far || reduced() ? 'instant' : 'smooth' });
+    root.style.scrollBehavior = smooth;
+    if (far && el && !(state && state.dnuiPage && typeof state.y === 'number')) holdAt(el);
   }
   // (Where it was, kept as a place on it is gone to.)
   window.addEventListener('click', function (e) {
@@ -2507,7 +2619,31 @@
     var a = e.target.closest && e.target.closest('a[href*="#"]');
     if (!a || (a.target && a.target !== '_self')) return;
     var u = new URL(a.getAttribute('href'), location.href);
-    if (u.origin === location.origin && path(u) === path(location) && u.hash && u.hash !== location.hash) save();
+    if (!(u.origin === location.origin && path(u) === path(location) && u.hash && u.hash !== location.hash)) return;
+    save();
+    // A place far down this page (a project, from the list of them at the
+    // top): gone to with what's above it folded away, as a page opened
+    // there is, so pictures still coming in above can't push it out of
+    // sight or leave the window blank on the way.
+    var spot = null;
+    try { spot = document.getElementById(decodeURIComponent(u.hash.slice(1))); } catch (_) {}
+    if (!spot || (stack && stack.tm) || moment || spot.getBoundingClientRect().top < window.innerHeight * 1.5) return;
+    // (Except on to the very next one, from the one before it, its Next
+    // button: that one scrolls there, the way it reads.)
+    for (var x = a; x && x.parentElement && x.parentElement !== spot.parentElement; x = x.parentElement) {}
+    if (x && x.parentElement === spot.parentElement && x.nextElementSibling === spot) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    history.pushState({ dnuiPage: true, n: step, y: 0 }, '', u.href);
+    lastHash = location.hash;
+    steer();
+    fold(spot);
+    var smooth = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
+    spot.scrollIntoView({ behavior: 'instant', block: 'start' });
+    root.style.scrollBehavior = smooth;
+    note('in page', u.hash + ' folded');
+    holdAt(spot);
   }, true);
   window.addEventListener('hashchange', function () { lastHash = location.hash; });
   window.addEventListener('popstate', function (e) {
@@ -2520,6 +2656,15 @@
     step = state.n || 0;
     from = null; fromLink = null;
     if (turnBack(new URL(location.href), state.y || 0, back)) return;
+    // Back (or Forward) through the stack's steps: a step, as the arrows take.
+    var tm = stack && stack.tm, j = tm && !tm.none && !root.hasAttribute('data-dnui-vt') ? indexIn(tm, path(location)) : -1;
+    if (j >= 0 && tm.items[j] && j !== tm.at) {
+      tm.queued = null; tm.coast = 0; tm.coasted = false; root.classList.remove('dnui-tm-coasting');
+      tm.target = j;
+      tm.going = { to: j, older: j > tm.at };
+      go(new URL(location.href), false, 0, j < tm.at);
+      return;
+    }
     go(new URL(location.href), false, state.y || 0, back);
   });
   // Back (or Forward) while a card swap plays, to the page it's leaving:
