@@ -2376,7 +2376,13 @@
     tm.shown.forEach(function (s) { s.el.style.viewTransitionName = name(s.it); });
     tm.arrows.style.viewTransitionName = 'dnui-tm-arrows';
     if (after) return;
-    var css = '', z = function (it, v) { css += '::view-transition-group(' + name(it) + '){z-index:' + v + '}'; };
+    // What doesn't change in a step (the header, Back, the categories, the
+    // arrows, the cards only moving) is never faded out and in (a frame of
+    // everything faint, flickering): its old self shows until the new one
+    // is drawn over it. Only the cards going and coming fade.
+    // (Laid one over the other, not added together as a cross-fade has
+    // them: both whole, added, would wash out to white.)
+    var css = '::view-transition-old(*){animation:none;opacity:1;mix-blend-mode:normal}::view-transition-new(*){animation:none;opacity:1;mix-blend-mode:normal}', z = function (it, v) { css += '::view-transition-group(' + name(it) + '){z-index:' + v + '}'; };
     for (var i = Math.max(0, Math.min(from, going.to) - 1); i <= Math.min(tm.items.length - 1, Math.max(from, going.to) + n + 1); i++) {
       var d = Math.min(Math.abs(i - from), Math.abs(i - going.to));
       z(tm.items[i], n + 1 - d);
@@ -2387,16 +2393,20 @@
     // (Quicker than they were, and quicker still while an arrow is held.)
     var f = stack.tm.coast ? .55 : .8, T = function (x) { return (x * f).toFixed(3) + 's'; };
     var moved = going.older ? tm.items[going.to] : tm.items[from];
-    if (moved) css += '::view-transition-old(' + name(moved) + '){animation-duration:' + T(going.older ? .16 : .32) + '}::view-transition-new(' + name(moved) + '){animation-duration:' + T(going.older ? .22 : .18) + '}';
+    // (The one changing between its copy in the stack and its page: coming
+    // forward, its page covers the copy at once; going back, its page fades
+    // away over the copy.)
+    if (moved && !going.older) css += '::view-transition-old(' + name(moved) + '){opacity:1;z-index:1;animation:' + T(.32) + ' ease both dnui-vt-fade-out}';
     if (going.older) {
-      if (gone) css += '::view-transition-group(' + name(gone) + '){z-index:' + (n + 3) + '}::view-transition-old(' + name(gone) + '){animation:' + T(.42) + ' cubic-bezier(.4,0,.2,1) both dnui-tm-out;transform-origin:50% 0}';
+      if (gone) css += '::view-transition-group(' + name(gone) + '){z-index:' + (n + 3) + '}::view-transition-old(' + name(gone) + '){opacity:1;animation:' + T(.42) + ' cubic-bezier(.4,0,.2,1) both dnui-tm-out;transform-origin:50% 0}';
       if (come) css += '::view-transition-new(' + name(come) + '){animation:' + T(.32) + ' ease ' + T(.12) + ' both dnui-tm-appear;transform-origin:50% 0}';
     } else {
       if (come) css += '::view-transition-group(' + name(come) + '){z-index:' + (n + 3) + '}::view-transition-new(' + name(come) + '){animation:' + T(.42) + ' cubic-bezier(.2,.8,.2,1) both dnui-tm-in;transform-origin:50% 0}';
-      if (gone) css += '::view-transition-old(' + name(gone) + '){animation:' + T(.22) + ' ease both dnui-vt-fade-out}';
+      if (gone) css += '::view-transition-old(' + name(gone) + '){opacity:1;animation:' + T(.22) + ' ease both dnui-vt-fade-out}';
     }
     for (var h = 1; h <= 16; h++) css += '::view-transition-group(dnui-shared-' + h + '){z-index:' + (n + 10) + '}';
-    sheet().textContent = css;
+    // (A step's only, whatever plays next.)
+    sheet().textContent = css.replace(/(^|\})::view-transition/g, '$1html[data-dnui-vt=step]::view-transition');
   }
 
   // The arrows in 3D (WebGL): a bevelled arrow, glossy, in the page's
