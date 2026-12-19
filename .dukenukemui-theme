@@ -91,4 +91,5 @@ static/dnui/settings.js
 static/dnui/site-search.js
 static/dnui/site.css
 static/dnui/video-links.js
+static/dnui/visitor.js
 theme.toml

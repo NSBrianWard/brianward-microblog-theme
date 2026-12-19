@@ -235,9 +235,9 @@
         cats.slice().sort(function (a, b) { return a.title.localeCompare(b.title); }).forEach(function (c) { chips.appendChild(el('a', '', c.title)).href = c.url; });
         return;
       }
-      var every = all(filter);
-      status.textContent = every.length > LIMIT ? every.length + ' ' + named(filter).toLowerCase() : '';
-      page(list, every);
+      // (How many there are is on its button already.)
+      status.textContent = '';
+      page(list, all(filter));
       return;
     }
     var found = filter === 'all' ? r.hits : r.hits.filter(function (o) { return o.kind === filter; }), total = found.length;

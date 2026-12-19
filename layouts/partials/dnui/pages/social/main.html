@@ -9,13 +9,13 @@
                             {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/social/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" (partial "dnui/page-html.html" .) "part" "before") }}{{ end }}
                         </div>
                         <ul class="social">
-                            {{ $dnuiPages24 := slice }}
-                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/social/") "Type" "!=" "dnui") }}{{ $dnuiPages24 = partial "dnui/page-rows.html" (dict "content" (partial "dnui/page-html.html" .) "rich" (slice "")) }}{{ end }}
-                            {{ $dnuiK24 := slice }}{{ range $dnuiPages24 }}{{ if not (in $dnuiK24 (index . "section")) }}{{ $dnuiK24 = $dnuiK24 | append (index . "section") }}{{ end }}{{ end }}
-                            {{ range $dnuiK24 }}
+                            {{ $dnuiPages27 := slice }}
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/social/") "Type" "!=" "dnui") }}{{ $dnuiPages27 = partial "dnui/page-rows.html" (dict "content" (partial "dnui/page-html.html" .) "rich" (slice "")) }}{{ end }}
+                            {{ $dnuiK27 := slice }}{{ range $dnuiPages27 }}{{ if not (in $dnuiK27 (index . "section")) }}{{ $dnuiK27 = $dnuiK27 | append (index . "section") }}{{ end }}{{ end }}
+                            {{ range $dnuiK27 }}
                             <h3 class="dnui-data-group">{{ with . }}{{ . }}{{ else }}Other{{ end }}</h3>
-                            {{ range $dnuiI24, $dnuiP24 := where $dnuiPages24 "section" . }}
-                            <li><a href="{{ with (index $dnuiP24 "link") }}{{ . }}{{ end }}">{{ with (index $dnuiP24 "name") }}{{ . }}{{ end }}</a></li>
+                            {{ range $dnuiI27, $dnuiP27 := where $dnuiPages27 "section" . }}
+                            <li><a href="{{ with (index $dnuiP27 "link") }}{{ . }}{{ end }}">{{ with (index $dnuiP27 "name") }}{{ . }}{{ end }}</a></li>
                             {{ end }}
                             {{ end }}
                         </ul>

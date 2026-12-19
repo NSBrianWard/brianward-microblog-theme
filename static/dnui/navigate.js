@@ -234,7 +234,21 @@
   // the right; one before it, from the left. A page that isn't in it
   // goes by history (Back comes from the left).
   function path(u) { return u.pathname.replace(/index\.html?$/i, ''); }
-  var shown = path(location);
+  var shown = path(location), query = location.search;
+  // A list changing what it shows under its own address (PostKinds:
+  // `/blog/?show=articles`): the address is set, in its place in history,
+  // and whoever follows it is told.
+  window.__dnuiListAt = function (href) {
+    var state = {};
+    for (var k in (history.state || {})) state[k] = history.state[k];
+    steer();
+    dropHold();
+    try { history.replaceState(state, '', href); } catch (_) {}
+    shown = path(location);
+    query = location.search;
+    markCurrent();
+    signal(document, 'dnui:address');
+  };
   function along(url, back, from) {
     var at = {}, n = 0;
     each(document.querySelectorAll('[data-dnui-shared] a[href]'), function (a) {
@@ -282,10 +296,18 @@
     lastHash = location.hash;
     shown = path(url);
     markCurrent();
+    // (Another page of the list, or kind of post: there at once, not glided
+    // to past what's changed.)
+    var turned = url.search !== query;
+    query = url.search;
+    if (turned) signal(document, 'dnui:address');
+    var later = root.classList.contains('dnui-later-page');
+    if (later) section = '';
     var spot = url.hash ? document.getElementById(decodeURIComponent(url.hash.slice(1))) : section ? document.getElementById(section) : null;
-    var how = reduced() ? 'auto' : 'smooth';
+    var how = turned ? 'instant' : reduced() ? 'auto' : 'smooth';
+    if (turned && !push && y) hold(y);
     if (!push && y !== undefined) window.scrollTo({ top: y, left: 0, behavior: how });
-    else if (spot) spot.scrollIntoView({ behavior: how, block: 'start' });
+    else if (spot) { spot.scrollIntoView({ behavior: how, block: 'start' }); if (turned) holdAt(spot); }
     else window.scrollTo({ top: 0, left: 0, behavior: how });
   }
   function listOf(p) {
@@ -566,7 +588,7 @@
       return k;
     }) : [];
     root.setAttribute('data-dnui-own-colour', '');
-    var glow = cardGlow(), dark = looksDark = glow !== '';
+    var dark = looksDark = cardGlow() !== '';
     var own = getComputedStyle(root).getPropertyValue('--color-bg').trim(), was = pageColour(), field = cardField();
     root.removeAttribute('data-dnui-own-colour');
     aside.forEach(function (k) { if (k[1]) k[0].style.setProperty('background', k[1], k[2]); });
@@ -578,7 +600,9 @@
     root.style.setProperty('--dnui-behind-sy', Math.max(.86, Math.min(.98, (innerHeight - top + 1) / innerHeight)).toFixed(4));
     root.style.setProperty('--dnui-behind-filter', dark ? 'brightness(.62)' : 'brightness(.86)');
     root.style.setProperty('--dnui-stack-field', field || 'color-mix(in oklab,Canvas 86%,CanvasText)');
-    root.style.setProperty('--dnui-stack-shadow', glow || '0 -10px 40px -12px rgb(0 0 0/.3),0 -2px 10px rgb(0 0 0/.08)');
+    // (Dark, as macOS has its dark windows: a fine light edge and a soft
+    // dark shadow on what's behind, no glow.)
+    root.style.setProperty('--dnui-stack-shadow', dark ? '0 0 0 1px rgb(255 255 255/.14),0 -14px 44px -14px rgb(0 0 0/.65)' : '0 -10px 40px -12px rgb(0 0 0/.3),0 -2px 10px rgb(0 0 0/.08)');
   }
   // The item's card starts a little below the list's, whether the header
   // above them is in the page's flow or fixed over it.
@@ -598,9 +622,40 @@
       }
       if (stack.tm.link) root.style.setProperty('--dnui-tm-link-w', (stack.tm.link.offsetWidth + 8) + 'px');
       if (stack.tm.arrows) root.style.setProperty('--dnui-tm-arrows-w', stack.tm.arrows.offsetWidth + 'px');
+      // (The column its full height now: the category it opened to in view,
+      // until it's scrolled by hand.)
+      if (stack.tm.reveal) showPicked(stack.tm);
       railMore(stack.tm);
       pin();
     } else root.style.removeProperty('--dnui-front-h');
+  }
+  // Whether nothing that shows follows it in the card.
+  function ends(p) {
+    for (var el = p; el && el !== main; el = el.parentElement)
+      for (var n = el.nextElementSibling; n; n = n.nextElementSibling) if (n.offsetHeight > 0 && !/^(absolute|fixed)$/.test(getComputedStyle(n).position)) return false;
+    return true;
+  }
+  // How far its foot is above the card's, as laid out: the page may be drawn
+  // smaller just now (Settings open over it), and what's on screen with it.
+  function toFoot(p) {
+    var box = main.getBoundingClientRect(), k = main.offsetHeight ? box.height / main.offsetHeight : 1;
+    return main.clientTop + main.clientHeight - (p.getBoundingClientRect().bottom - box.top) / (k || 1);
+  }
+  // Drawn back, it's put at the card's foot by hand: Safari sticks things in
+  // a page drawn smaller too high, by as much as the window lost. (The card
+  // doesn't scroll meanwhile.)
+  function holdPinned() {
+    var p = main && main.querySelector('[data-dnui-tm-pin]');
+    if (!p) return;
+    p.style.removeProperty('position');
+    p.style.removeProperty('top');
+    p.style.removeProperty('bottom');
+    if (!drawnBack() || !stack || !stack.tm) return;
+    p.style.position = 'static';
+    var up = Math.min(0, toFoot(p));
+    p.style.position = 'relative';
+    p.style.top = up + 'px';
+    p.style.bottom = 'auto';
   }
   // A short item's pinned part at the card's foot all the same (a long
   // one's sticks there as it scrolls).
@@ -612,24 +667,31 @@
     p.style.removeProperty('margin-top');
     p.style.removeProperty('margin-bottom');
     if (!stack || !stack.tm) return;
+    var below = function () { return toFoot(p); };
     // The room left below it in the card (the card is at least its own
     // height, so its content's height says nothing): taken up above it,
     // its foot at the card's, as a long one's sticks (the room after it,
     // a wrapper's padding, drawn over).
     if (main.scrollHeight <= main.clientHeight + 1) {
-      var base = parseFloat(getComputedStyle(p).marginTop) || 0, box = main.getBoundingClientRect();
-      var room = box.top + main.clientTop + main.clientHeight - p.getBoundingClientRect().bottom;
+      var base = parseFloat(getComputedStyle(p).marginTop) || 0, room = below();
       if (room > 1) {
         p.style.marginTop = base + room + 'px';
         var over = main.scrollHeight - main.clientHeight;
         if (over > 0) p.style.marginBottom = (parseFloat(getComputedStyle(p).marginBottom) || 0) - over + 'px';
         // (Measured again: margins that met and merged leave a little.)
-        var left = box.top + main.clientTop + main.clientHeight - p.getBoundingClientRect().bottom;
+        var left = below();
         if (left > .5) {
           p.style.marginTop = parseFloat(p.style.marginTop) + left + 'px';
           p.style.marginBottom = (parseFloat(getComputedStyle(p).marginBottom) || 0) - left + 'px';
         }
       }
+    } else if (ends(p)) {
+      // A long one's: the card ends with it. Any room after it (the same
+      // padding) would draw it up from the foot as the end is reached.
+      p.style.position = 'static';
+      var tail = main.scrollHeight - main.scrollTop - main.clientHeight + below();
+      p.style.removeProperty('position');
+      if (tail > .5) p.style.marginBottom = (parseFloat(getComputedStyle(p).marginBottom) || 0) - tail + 'px';
     }
     if (window.ResizeObserver && main.firstElementChild) {
       // (Again when what's in it grows or shrinks: a picture loaded.)
@@ -937,7 +999,7 @@
     each(document.querySelectorAll('a[href]'), function (a) {
       if (a.closest('[data-dnui-main]')) return;
       var url = new URL(a.href, location.href);
-      var on = url.origin === location.origin && url.pathname.replace(/index\.html?$/i, '') === here && !url.hash && url.search === location.search;
+      var on = url.origin === location.origin && url.pathname.replace(/index\.html?$/i, '') === here && !url.hash && (!url.search || url.search === location.search);
       if (on) a.setAttribute('aria-current', 'page');
       else if (a.getAttribute('aria-current') === 'page') a.removeAttribute('aria-current');
     });
@@ -1406,13 +1468,15 @@
           stack.card = it.box ? cardFor(it, fresh) : null;
         } else unstack(moving);
         shown = path(url);
+        query = url.search;
         dropStyles(styles.wanted);
         applyHead(doc, url);
         applyBody(doc);
         markCurrent();
         var id = url.hash ? decodeURIComponent(url.hash.slice(1)) : '';
         var spot = id ? document.getElementById(id) : null;
-        var opens = places(fresh)[path(url)];
+        // (Not on a later page of the list: there's nothing above it.)
+        var opens = root.classList.contains('dnui-later-page') ? '' : places(fresh)[path(url)];
         if (!spot && !y && opens) spot = document.getElementById(opens);
         if (returning) { later = spot || 'top'; spot = null; y = returning; }
         // At once, not smoothly (a site's scroll-behavior: smooth would
@@ -1597,7 +1661,7 @@
   var opening = places()[path(location)], was = history.state && history.state.dnuiPage ? history.state : null;
   // Reloaded: where it was.
   if (was && was.y && !location.hash) { window.scrollTo({ top: was.y, left: 0, behavior: 'instant' }); hold(was.y, 5000); }
-  else if (opening && !location.hash) {
+  else if (opening && !location.hash && !root.classList.contains('dnui-later-page')) {
     var start = document.getElementById(opening);
     if (start) { fold(start); start.scrollIntoView({ behavior: 'instant', block: 'start' }); holdAt(start); }
   }
@@ -1899,6 +1963,7 @@
     tm.picked = terms;
     var asked = tm.asked = (tm.asked || 0) + 1, here = tm.items[tm.at];
     markTerms(tm);
+    showPicked(tm, true);
     tm.cats.setAttribute('aria-busy', 'true');
     var q;
     if (!terms.length && tm.all) q = Promise.resolve({ items: tm.all.items.slice(), next: tm.all.next, prev: tm.all.prev, key: tm.key });
@@ -2008,12 +2073,27 @@
     l.classList.toggle('dnui-more-above', vertical && l.scrollTop > 1);
     l.classList.toggle('dnui-more-below', vertical && l.scrollTop + l.clientHeight < l.scrollHeight - 1);
   }
+  // The category chosen brought into view in the column (or the strip), in
+  // its middle, if it's past an edge or under the fade there.
+  function showPicked(tm, smooth) {
+    var l = tm && tm.catsList;
+    if (!l || drawnBack()) return;
+    var down = getComputedStyle(l).display !== 'contents', box = down ? l : tm.cats, b = box.getBoundingClientRect(), edge = down ? 50 : 30, first = null;
+    if (!(down ? box.clientHeight : box.clientWidth)) return;
+    var seen = Array.prototype.some.call(l.querySelectorAll('button[aria-pressed=true]'), function (el) {
+      var r = el.getBoundingClientRect();
+      if (!first) first = r;
+      return down ? r.top >= b.top + edge && r.bottom <= b.bottom - edge : r.left >= b.left + edge && r.right <= b.right - edge;
+    });
+    if (seen || !first) return;
+    var by = down ? { top: (first.top + first.bottom - b.top - b.bottom) / 2 } : { left: (first.left + first.right - b.left - b.right) / 2 };
+    by.behavior = smooth && !reduced() ? 'smooth' : 'instant';
+    box.scrollBy(by);
+  }
   function markTerms(tm) {
     if (tm.cats) each(tm.cats.querySelectorAll('button[data-path]'), function (b) {
       var on = isPicked(tm, b.getAttribute('data-path') || '');
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      var list = tm.catsList;
-      if (on && b.scrollIntoView && (tm.cats.scrollWidth > tm.cats.clientWidth || (list && list.scrollHeight > list.clientHeight + 1))) b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     });
     // The item's own category links: chosen ones marked, each with a way to
     // its page.
@@ -2044,6 +2124,8 @@
       b.addEventListener('click', function () {
         if (root.hasAttribute('data-dnui-vt') || k[0] === kindNow()) return;
         window.__dnuiPostKind = k[0];
+        // (And the list, when it's gone back to.)
+        window.__dnuiPostKindPicked = true;
         markKinds(tm);
         filterTo(tm, tm.picked || [], true);
       });
@@ -2107,7 +2189,10 @@
         chip.appendChild(b);
         chips.appendChild(chip);
       });
+      tm.reveal = true;
+      ['wheel', 'touchstart', 'pointerdown'].forEach(function (k) { tm.cats.addEventListener(k, function () { tm.reveal = false; }, { passive: true }); });
       markTerms(tm);
+      showPicked(tm);
       if (guessed) { root.classList.add('dnui-tm-has-cats'); refitSoon(0); }
       else if (!drawnBack()) placeFront();
     });
@@ -2207,6 +2292,7 @@
       look(stack.top);
       tintRGB();
       if (stack.tm.draw) stack.tm.draw();
+      holdPinned();
       return;
     }
     var gaps = depths();
@@ -2230,7 +2316,8 @@
   // Whether the page is drawn back behind Settings (until it's all the way
   // forward again).
   function drawnBack() { return !!document.querySelector('.dnui-settings-sheet'); }
-  document.addEventListener('dnui:settingsclosed', function () { if (stack && stack.tm) refit(); });
+  document.addEventListener('dnui:settingsopened', holdPinned);
+  document.addEventListener('dnui:settingsclosed', function () { holdPinned(); if (stack && stack.tm) refit(); });
   function refitSoon(ms) {
     clearTimeout(refitting);
     refitting = setTimeout(refit, ms);
@@ -2253,7 +2340,7 @@
     setTimeout(refit, 450);
     setTimeout(refit, 900);
   }
-  new MutationObserver(schemeChanged).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-color-scheme', 'data-dnui-scheme'] });
+  new MutationObserver(schemeChanged).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-color-scheme', 'data-dnui-scheme', 'data-dnui-accent', 'data-dnui-contrast', 'data-dnui-vision', 'data-dnui-font', 'data-dnui-text'] });
   if (window.matchMedia) {
     var dark = matchMedia('(prefers-color-scheme: dark)');
     if (dark.addEventListener) dark.addEventListener('change', schemeChanged); else if (dark.addListener) dark.addListener(schemeChanged);
@@ -2331,7 +2418,7 @@
   }
   function springBack(card, spring) {
     if (!card || !card.classList.contains('dnui-tm-drag')) return;
-    function done() { card.classList.remove('dnui-tm-drag', 'dnui-tm-spring'); card.style.removeProperty('transform'); }
+    function done() { card.classList.remove('dnui-tm-drag', 'dnui-tm-spring'); card.style.removeProperty('transform'); card.style.removeProperty('transform-origin'); }
     if (!spring || reduced()) { done(); return; }
     card.classList.add('dnui-tm-spring');
     card.style.transform = 'none';
@@ -2360,6 +2447,8 @@
         s.card = main;
         main.classList.remove('dnui-tm-spring');
         main.classList.add('dnui-tm-drag');
+        // (Drawn back, its foot stays at the window's: what's pinned there too.)
+        if (n < 0) main.style.transformOrigin = '50% 100%';
       }
     }
     var at = now(), gap = Math.max(1, at - s.lastAt);
@@ -2370,7 +2459,7 @@
       // (Nothing further that way: it hardly gives.)
       var btn = s.n > 0 ? stack.tm.older : stack.tm.newer, give = btn.disabled ? .12 : 1;
       var pull = 110 * (1 - Math.exp(-s.d * give / 170));
-      s.card.style.transform = s.n > 0 ? 'translateY(' + pull.toFixed(1) + 'px)' : 'translateY(' + (-pull * .3).toFixed(1) + 'px) scale(' + (1 - pull * .0007).toFixed(4) + ')';
+      s.card.style.transform = s.n > 0 ? 'translateY(' + pull.toFixed(1) + 'px)' : 'scale(' + (1 - pull * .0009).toFixed(4) + ')';
     }
   }, { passive: true });
   window.addEventListener('touchcancel', function () { unswipe(true); }, { passive: true });
@@ -3167,7 +3256,10 @@
       go(new URL(location.href), false, 0, j < tm.at);
       return;
     }
-    go(new URL(location.href), false, state.y || 0, back);
+    // (Another kind of post chosen in the stack: the list shows that now,
+    // from its start.)
+    var kind = /[?&]show=(article|post)s/.exec(location.search), other = window.__dnuiPostKindPicked && (kind ? kind[1] : '') !== kindNow();
+    go(new URL(location.href), false, other ? 0 : state.y || 0, back);
   });
   // Back (or Forward) while a card swap plays, to the page it's leaving:
   // the swap turns round where it is and runs back, and that page is put
@@ -3245,7 +3337,7 @@
     var state = {};
     for (var k in (history.state || {})) state[k] = history.state[k];
     state.dnuiPage = true; state.n = state.n || 0; state.y = window.scrollY;
-    try { history.replaceState(state, '', new URL(at, location.href).href); } catch (_) {}
+    try { history.replaceState(state, '', new URL(at, location.href).pathname + location.search); } catch (_) {}
     markCurrent();
   }
   // Where it's scrolled to, kept as it settles (a browser may not say

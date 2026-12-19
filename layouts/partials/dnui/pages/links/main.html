@@ -9,13 +9,13 @@
                             {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/links/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" (partial "dnui/page-html.html" .) "part" "before") }}{{ end }}
                         </div>
                         <ul>
-                            {{ $dnuiPages22 := slice }}
-                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/links/") "Type" "!=" "dnui") }}{{ $dnuiPages22 = partial "dnui/page-rows.html" (dict "content" (partial "dnui/page-html.html" .) "rich" (slice "html")) }}{{ end }}
-                            {{ range $dnuiI22, $dnuiP22 := $dnuiPages22 }}
+                            {{ $dnuiPages25 := slice }}
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/links/") "Type" "!=" "dnui") }}{{ $dnuiPages25 = partial "dnui/page-rows.html" (dict "content" (partial "dnui/page-html.html" .) "rich" (slice "html")) }}{{ end }}
+                            {{ range $dnuiI25, $dnuiP25 := $dnuiPages25 }}
                             <li>
-                              {{ if (index $dnuiP22 "link") }}<a href="{{ with (index $dnuiP22 "link") }}{{ . }}{{ end }}">{{ with (index $dnuiP22 "title") }}{{ . }}{{ end }}</a>
+                              {{ if (index $dnuiP25 "link") }}<a href="{{ with (index $dnuiP25 "link") }}{{ . }}{{ end }}">{{ with (index $dnuiP25 "title") }}{{ . }}{{ end }}</a>
                               {{ end }}
-                              {{ if (index $dnuiP22 "html") }}<span>{{ with (index $dnuiP22 "html") }}{{ . | safeHTML }}{{ end }}</span>
+                              {{ if (index $dnuiP25 "html") }}<span>{{ with (index $dnuiP25 "html") }}{{ . | safeHTML }}{{ end }}</span>
                               {{ end }}</li>
                             {{ end }}
                         </ul>

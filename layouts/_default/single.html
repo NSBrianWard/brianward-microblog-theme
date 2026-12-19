@@ -3,7 +3,14 @@
 {{ define "head" }}{{ $dnuiS := partial "dnui/page-slug.html" . }}{{ if $dnuiS }}{{ partial (printf "dnui/pages/%s/head.html" $dnuiS) . }}{{ else }}
 <link rel="stylesheet" href="https://use.typekit.net/ddm5ywz.css" />
 <script>(function(){var d=document.documentElement,k='dnui-theme',q=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');function kept(){try{var s=localStorage.getItem(k);return s==='light'||s==='dark'||s==='auto'?s:null}catch(e){return null}}function apply(){var s=kept()||'auto';if(s==='auto')d.setAttribute('data-theme',q&&q.matches?'dark':'light');else if(s)d.setAttribute('data-theme',s);else d.removeAttribute('data-theme')}apply();function now(){return d.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}function mark(){var c=kept()||'auto';Array.prototype.forEach.call(document.querySelectorAll('[data-dnui-theme-switch]'),function(b){var v=b.getAttribute('data-dnui-theme-switch');b.setAttribute('aria-pressed',(v==='light'||v==='dark'||v==='auto'?c===v:now()==='dark')?'true':'false')})}if(q){var f=function(){if((kept()||'auto')==='auto'){apply();mark()}};q.addEventListener?q.addEventListener('change',f):q.addListener&&q.addListener(f)}document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-dnui-theme-switch]');if(!b)return;var v=b.getAttribute('data-dnui-theme-switch');if(v!=='light'&&v!=='dark'&&v!=='auto')v=now()==='dark'?'light':'dark';try{localStorage.setItem(k,v)}catch(x){}if(v==='auto'&&!q)d.removeAttribute('data-theme');apply();mark()});document.addEventListener('DOMContentLoaded',mark);document.addEventListener('dnui:viewshow',mark)})();</script>
-<link rel="stylesheet" href="/dnui/site.css?v=1.0.310" />
+<script>(function(d){var K='dnui-visitor',v={};try{v=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(_){}
+function set(k,x){if(x)d.setAttribute('data-dnui-'+k,x);else d.removeAttribute('data-dnui-'+k)}
+function put(){var a=/^([\d.]+) ([\d.]+)$/.exec(v.accent||'');set('accent',a?'own':'');
+['h','c'].forEach(function(k,i){if(a)d.style.setProperty('--dnui-accent-'+k,a[i+1]);else d.style.removeProperty('--dnui-accent-'+k)});
+['font','text','contrast','vision'].forEach(function(k){set(k,/^[a-z]+$/.test(v[k]||'')?v[k]:'')})}
+window.__dnuiVisitor={get:function(k){return v[k]||''},set:function(k,x){if(x)v[k]=x;else delete v[k];try{localStorage.setItem(K,JSON.stringify(v))}catch(_){}put();try{document.dispatchEvent(new CustomEvent('dnui:visitor',{detail:k}))}catch(_){}}};put();
+window.addEventListener('storage',function(e){if(e.key!==K)return;try{v=JSON.parse(e.newValue||'{}')||{}}catch(_){v={}}put();try{document.dispatchEvent(new CustomEvent('dnui:visitor'))}catch(_){}})})(document.documentElement)</script>
+<link rel="stylesheet" href="/dnui/site.css?v=1.0.328" />
 {{ end }}{{ end }}
 {{ define "main" }}{{ $dnuiS := partial "dnui/page-slug.html" . }}{{ if $dnuiS }}{{ partial (printf "dnui/pages/%s/main.html" $dnuiS) . }}{{ else }}
 <div class="page-content">
@@ -17,20 +24,20 @@
                     </header>
                     <article class="post-content e-content" data-dnui-video-links="" data-dnui-lightbox="" data-dnui-link-cards="">
                         {{ $.Content }}
-                        {{ $dnuiU30 := trim (string (index $.Params "youtube")) " " }}{{ $dnuiY30 := "" }}{{ $dnuiM30 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU30 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU30 1 }}{{ $dnuiY30 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU30 1 }}{{ $dnuiY30 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU30 }}{{ $dnuiY30 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU30 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU30 }}{{ with findRE `/[0-9]+` $dnuiU30 }}{{ $dnuiM30 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
-                        {{ if $dnuiY30 }}
+                        {{ $dnuiU34 := trim (string (index $.Params "youtube")) " " }}{{ $dnuiY34 := "" }}{{ $dnuiM34 := "" }}{{ if findRE `^https?://([a-z0-9-]+\.)*(youtube\.com|youtube-nocookie\.com)/` $dnuiU34 }}{{ with findRE `[?&]v=[A-Za-z0-9_-]+` $dnuiU34 1 }}{{ $dnuiY34 = replaceRE `^[?&]v=` "" (index . 0) }}{{ else }}{{ with findRE `/(embed|shorts|live)/[A-Za-z0-9_-]+` $dnuiU34 1 }}{{ $dnuiY34 = replaceRE `^/(embed|shorts|live)/` "" (index . 0) }}{{ end }}{{ end }}{{ else if findRE `^https?://youtu\.be/[A-Za-z0-9_-]+` $dnuiU34 }}{{ $dnuiY34 = replaceRE `^https?://youtu\.be/([A-Za-z0-9_-]+).*$` "$1" $dnuiU34 }}{{ else if findRE `^https?://([a-z0-9-]+\.)*vimeo\.com/` $dnuiU34 }}{{ with findRE `/[0-9]+` $dnuiU34 }}{{ $dnuiM34 = replaceRE `^/` "" (index . (sub (len .) 1)) }}{{ end }}{{ end }}
+                        {{ if $dnuiY34 }}
                         {{ if (index $.Params "youtube") }}
                         <figure class="dnui-figure">
-                            <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY30 }}?autoplay=1" data-dnui-title="Video">
-                              <img src="https://i.ytimg.com/vi/{{ $dnuiY30 }}/hqdefault.jpg" alt="" loading="lazy" />
+                            <div class="dnui-video dnui-lite" data-dnui-embed="https://www.youtube-nocookie.com/embed/{{ $dnuiY34 }}?autoplay=1" data-dnui-title="Video">
+                              <img src="https://i.ytimg.com/vi/{{ $dnuiY34 }}/hqdefault.jpg" alt="" loading="lazy" />
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                             </div>
                         </figure>
                         {{ end }}
-                        {{ else if $dnuiM30 }}
+                        {{ else if $dnuiM34 }}
                         {{ if (index $.Params "youtube") }}
                         <figure class="dnui-figure">
-                            <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM30 }}?autoplay=1" data-dnui-title="Video">
+                            <div class="dnui-video dnui-lite" data-dnui-embed="https://player.vimeo.com/video/{{ $dnuiM34 }}?autoplay=1" data-dnui-title="Video">
                               <button type="button" class="dnui-lite-play" aria-label="Play video: Video"></button>
                             </div>
                         </figure>
@@ -47,8 +54,8 @@
                     <div class="post-categories" data-dnui-tm-pin="">
                         <hr />
                         <b>Categories:</b>
-                        {{ range $dnuiJ31, $dnuiV31 := $.Params.categories }}
-                        <p><a href="/categories/{{ (urlize $dnuiV31) }}/">{{ $dnuiV31 }}</a></p>
+                        {{ range $dnuiJ35, $dnuiV35 := $.Params.categories }}
+                        <p><a href="/categories/{{ (urlize $dnuiV35) }}/">{{ $dnuiV35 }}</a></p>
                         {{ end }}
                     </div>
                     {{ end }}
@@ -86,8 +93,8 @@
   check();
   document.addEventListener('dnui:viewshow', check);
 })();</script>
-        <script src="/dnui/lite-video.js?v=1.0.310"></script>
-        <script src="/dnui/video-links.js?v=1.0.310"></script>
-        <script src="/dnui/link-cards.js?v=1.0.310"></script>
-        <script src="/dnui/galleries.js?v=1.0.310"></script>
+        <script src="/dnui/lite-video.js?v=1.0.328"></script>
+        <script src="/dnui/video-links.js?v=1.0.328"></script>
+        <script src="/dnui/link-cards.js?v=1.0.328"></script>
+        <script src="/dnui/galleries.js?v=1.0.328"></script>
 {{ end }}{{ end }}

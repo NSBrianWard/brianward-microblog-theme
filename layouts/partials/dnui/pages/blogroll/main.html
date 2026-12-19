@@ -9,12 +9,12 @@
                             {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/blogroll/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" (partial "dnui/page-html.html" .) "part" "before") }}{{ end }}
                         </div>
                         <ul class="blogroll">
-                            {{ $dnuiPages23 := slice }}
-                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/blogroll/") "Type" "!=" "dnui") }}{{ $dnuiPages23 = partial "dnui/page-rows.html" (dict "content" (partial "dnui/page-html.html" .) "rich" (slice "")) }}{{ end }}
-                            {{ range $dnuiI23, $dnuiP23 := $dnuiPages23 }}
-                            <li><a href="{{ with (index $dnuiP23 "link") }}{{ . }}{{ end }}">{{ with (index $dnuiP23 "name") }}{{ . }}{{ end }}</a>
+                            {{ $dnuiPages26 := slice }}
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/blogroll/") "Type" "!=" "dnui") }}{{ $dnuiPages26 = partial "dnui/page-rows.html" (dict "content" (partial "dnui/page-html.html" .) "rich" (slice "")) }}{{ end }}
+                            {{ range $dnuiI26, $dnuiP26 := $dnuiPages26 }}
+                            <li><a href="{{ with (index $dnuiP26 "link") }}{{ . }}{{ end }}">{{ with (index $dnuiP26 "name") }}{{ . }}{{ end }}</a>
                               <div class="blogroll_about">
-                              {{ with (index $dnuiP23 "about") }}{{ . }}{{ end }}
+                              {{ with (index $dnuiP26 "about") }}{{ . }}{{ end }}
                               </div></li>
                             {{ end }}
                         </ul>

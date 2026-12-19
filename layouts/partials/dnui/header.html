@@ -1,4 +1,4 @@
-<header class="site-header dn-83587789" style="backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); background: color-mix(in oklab, var(--color-bg) 70%, transparent); border: 1px solid rgba(255, 255, 255, 0.12); position: sticky; top: 0; z-index: 50" data-dnui-shared="1">
+<header class="site-header dn-eddd2050" style="backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); background: color-mix(in oklab, var(--color-bg) 70%, transparent); border: 1px solid rgba(255, 255, 255, 0.12); position: sticky; top: 0; z-index: 50" data-dnui-shared="1">
             <div class="wrapper">
                 <a class="site-title" href="/">{{ site.Title }}</a>
                 <button class="search-button settings-button" type="button" data-dnui-settings-toggle="" aria-label="Settings" aria-expanded="false"><span class="dnui-icon" data-dnui-icon="gear" aria-hidden="true">
@@ -35,7 +35,50 @@
                         <button type="button" data-dnui-theme-switch="auto" aria-pressed="false">Auto</button>
                         <button type="button" data-dnui-theme-switch="light" aria-pressed="false">Light</button>
                     </div>
-                    <button type="button" role="switch" aria-checked="true" data-dnui-motion-switch="" title="Pages move as cards"><span class="dnui-switch" aria-hidden="true"></span>Card Transitions</button>
+                    <button type="button" data-dnui-settings-more="" aria-label="More settings" title="More settings" aria-expanded="false"><span></span><span></span><span></span></button>
+                    <div data-dnui-settings-more="panel">
+                        <div class="dnui-visitor-setting">
+                            <span class="dnui-visitor-label" aria-hidden="true">Accent</span>
+                            <div data-dnui-visitor="accent" role="group" aria-label="Accent color">
+                              <button class="dnui-accent-auto" type="button" data-dnui-visitor-value="" aria-pressed="true" aria-label="Automatic" title="Automatic"></button>
+                              <button style="--dnui-swatch: oklch(0.64 0.17 255)" type="button" data-dnui-visitor-value="255 0.17" aria-pressed="false" aria-label="Blue" title="Blue"></button>
+                              <button style="--dnui-swatch: oklch(0.64 0.18 305)" type="button" data-dnui-visitor-value="305 0.18" aria-pressed="false" aria-label="Purple" title="Purple"></button>
+                              <button style="--dnui-swatch: oklch(0.64 0.18 350)" type="button" data-dnui-visitor-value="350 0.18" aria-pressed="false" aria-label="Pink" title="Pink"></button>
+                              <button style="--dnui-swatch: oklch(0.64 0.19 25)" type="button" data-dnui-visitor-value="25 0.19" aria-pressed="false" aria-label="Red" title="Red"></button>
+                              <button style="--dnui-swatch: oklch(0.72 0.16 55)" type="button" data-dnui-visitor-value="55 0.16" aria-pressed="false" aria-label="Orange" title="Orange"></button>
+                              <button style="--dnui-swatch: oklch(0.82 0.15 90)" type="button" data-dnui-visitor-value="90 0.15" aria-pressed="false" aria-label="Yellow" title="Yellow"></button>
+                              <button style="--dnui-swatch: oklch(0.64 0.15 150)" type="button" data-dnui-visitor-value="150 0.15" aria-pressed="false" aria-label="Green" title="Green"></button>
+                              <button style="--dnui-swatch: oklch(0.64 0.11 195)" type="button" data-dnui-visitor-value="195 0.11" aria-pressed="false" aria-label="Teal" title="Teal"></button>
+                              <button style="--dnui-swatch: oklch(0.64 0.015 260)" type="button" data-dnui-visitor-value="260 0.015" aria-pressed="false" aria-label="Graphite" title="Graphite"></button>
+                              <input type="color" value="#8a5cf6" aria-label="Any color" title="Any color" />
+                            </div>
+                        </div>
+                        <button type="button" role="switch" aria-checked="true" data-dnui-motion-switch="" title="Pages move as cards"><span class="dnui-switch" aria-hidden="true"></span>Card Transitions</button>
+                        <div class="dnui-visitor-setting">
+                            <span class="dnui-visitor-label" aria-hidden="true">Font</span>
+                            <select data-dnui-visitor="font" aria-label="Font"><option value="">Site’s own</option><option value="system">System</option><option value="serif">Serif</option><option value="legible">Atkinson Hyperlegible</option><option value="dyslexic">OpenDyslexic</option></select>
+                        </div>
+                        <div class="dnui-visitor-setting">
+                            <span class="dnui-visitor-label" aria-hidden="true">Text Size</span>
+                            <div data-dnui-visitor="text" role="group" aria-label="Text size">
+                              <button style="font-size: 0.75em" type="button" data-dnui-visitor-value="small" aria-pressed="false" aria-label="Smaller" title="Smaller">A</button>
+                              <button style="font-size: 0.95em" type="button" data-dnui-visitor-value="" aria-pressed="true" aria-label="Standard" title="Standard">A</button>
+                              <button style="font-size: 1.2em" type="button" data-dnui-visitor-value="large" aria-pressed="false" aria-label="Larger" title="Larger">A</button>
+                              <button style="font-size: 1.45em" type="button" data-dnui-visitor-value="larger" aria-pressed="false" aria-label="Largest" title="Largest">A</button>
+                            </div>
+                        </div>
+                        <div class="dnui-visitor-setting">
+                            <span class="dnui-visitor-label" aria-hidden="true">Contrast</span>
+                            <div data-dnui-visitor="contrast" role="group" aria-label="Contrast">
+                              <button type="button" data-dnui-visitor-value="" aria-pressed="true">Standard</button>
+                              <button type="button" data-dnui-visitor-value="more" aria-pressed="false">Black &amp; White</button>
+                            </div>
+                        </div>
+                        <div class="dnui-visitor-setting">
+                            <span class="dnui-visitor-label" aria-hidden="true">Color Vision</span>
+                            <select data-dnui-visitor="vision" aria-label="Color vision"><option value="">Standard</option><option value="protan">Red-weak (protanopia)</option><option value="deutan">Green-weak (deuteranopia)</option><option value="tritan">Blue-weak (tritanopia)</option></select>
+                        </div>
+                    </div>
                 </div>
             </div>
             <a href="/archive/" hidden data-dnui-tm-link="">Archive</a>

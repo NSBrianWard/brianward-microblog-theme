@@ -9,18 +9,18 @@
                             {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/burgers/") "Type" "!=" "dnui") }}{{ partial "dnui/page-words.html" (dict "content" (partial "dnui/page-html.html" .) "part" "before") }}{{ end }}
                         </div>
                         <ul class="burgers">
-                            {{ $dnuiPages25 := slice }}
-                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/burgers/") "Type" "!=" "dnui") }}{{ $dnuiPages25 = partial "dnui/page-rows.html" (dict "content" (partial "dnui/page-html.html" .) "rich" (slice "")) }}{{ end }}
-                            {{ $dnuiK25 := slice }}{{ range $dnuiPages25 }}{{ if not (in $dnuiK25 (index . "area")) }}{{ $dnuiK25 = $dnuiK25 | append (index . "area") }}{{ end }}{{ end }}
-                            {{ range $dnuiK25 }}
+                            {{ $dnuiPages28 := slice }}
+                            {{ range first 1 (where (where $.Site.RegularPages "RelPermalink" "/burgers/") "Type" "!=" "dnui") }}{{ $dnuiPages28 = partial "dnui/page-rows.html" (dict "content" (partial "dnui/page-html.html" .) "rich" (slice "")) }}{{ end }}
+                            {{ $dnuiK28 := slice }}{{ range $dnuiPages28 }}{{ if not (in $dnuiK28 (index . "area")) }}{{ $dnuiK28 = $dnuiK28 | append (index . "area") }}{{ end }}{{ end }}
+                            {{ range $dnuiK28 }}
                             <h3 class="dnui-data-group">{{ with . }}{{ . }}{{ else }}Other{{ end }}</h3>
-                            {{ range $dnuiI25, $dnuiP25 := where $dnuiPages25 "area" . }}
+                            {{ range $dnuiI28, $dnuiP28 := where $dnuiPages28 "area" . }}
                             <li class="burger">
-                              {{ if (index $dnuiP25 "link") }}<a href="{{ with (index $dnuiP25 "link") }}{{ . }}{{ end }}">{{ with (index $dnuiP25 "name") }}{{ . }}{{ end }}</a>
+                              {{ if (index $dnuiP28 "link") }}<a href="{{ with (index $dnuiP28 "link") }}{{ . }}{{ end }}">{{ with (index $dnuiP28 "name") }}{{ . }}{{ end }}</a>
                               {{ end }}
-                              {{ if (not (index $dnuiP25 "link")) }}<span>{{ with (index $dnuiP25 "name") }}{{ . }}{{ end }}</span>
-                              {{ end }}<span class="stars"> {{ with (index $dnuiP25 "rating") }}{{ . }}{{ end }}</span>
-                              {{ if (index $dnuiP25 "note") }}<small class="burger-note">{{ with (index $dnuiP25 "note") }}{{ . }}{{ end }}</small>
+                              {{ if (not (index $dnuiP28 "link")) }}<span>{{ with (index $dnuiP28 "name") }}{{ . }}{{ end }}</span>
+                              {{ end }}<span class="stars"> {{ with (index $dnuiP28 "rating") }}{{ . }}{{ end }}</span>
+                              {{ if (index $dnuiP28 "note") }}<small class="burger-note">{{ with (index $dnuiP28 "note") }}{{ . }}{{ end }}</small>
                               {{ end }}</li>
                             {{ end }}
                             {{ end }}

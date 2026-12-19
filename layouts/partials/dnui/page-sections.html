@@ -41,6 +41,22 @@
       {{- end -}}
     {{- end -}}
     {{- range $imageTags -}}{{- $body = replace $body . "" -}}{{- end -}}
+    {{- $categories := slice -}}
+    {{- range findRE `(?is)<p>\s*(<(strong|b|em|i)>)?\s*(categories|category|tags)\s*:.*?</p>` $body 1 -}}
+      {{- $body = replace $body . "" -}}
+      {{- $line := replaceRE `(?s)^[^:]*:` "" (htmlUnescape (plainify .)) -}}
+      {{- range split $line "," -}}
+        {{- $name := trim . " \t\r\n" -}}
+        {{- if $name -}}
+          {{- $slug := urlize $name -}}
+          {{- $url := "" -}}
+          {{- range $key, $term := site.Taxonomies.categories -}}
+            {{- if eq (urlize $key) $slug -}}{{- $url = $term.Page.RelPermalink -}}{{- $name = $term.Page.Title -}}{{- end -}}
+          {{- end -}}
+          {{- $categories = $categories | append (dict "name" $name "slug" $slug "url" $url) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
     {{- $body = replaceRE `<p>\s*</p>` "" $body -}}
     {{- $body = replaceRE `href="((?:https?://[^/"]+)?)/home/?(#[^"]*)?"` "href=\"${1}/${2}\"" $body -}}
     {{- $cover := $chosen -}}
@@ -54,7 +70,7 @@
         {{- with $y -}}{{- $cover = printf "https://i.ytimg.com/vi/%s/hqdefault.jpg" . -}}{{- end -}}
       {{- end -}}{{- end -}}
     {{- end -}}
-    {{- $rows = $rows | append (dict "title" $title "id" $id "body" (trim $body " \t\r\n") "images" $images "videos" $videos "cover" $cover) -}}
+    {{- $rows = $rows | append (dict "title" $title "id" $id "body" (trim $body " \t\r\n") "images" $images "videos" $videos "cover" $cover "categories" $categories) -}}
   {{- end -}}
 {{- end -}}
 {{- return $rows -}}
