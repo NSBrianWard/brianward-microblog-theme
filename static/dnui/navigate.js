@@ -255,7 +255,7 @@
     steer();
     dropHold();
     if (keeping) keeping();
-    unfold();
+    unfold(true, true);
     var section = places()[path(url)];
     if (push) {
       save();
@@ -997,46 +997,87 @@
       }
     }
     if (!els.length) return false;
+    var was = spot.getBoundingClientRect().top + window.scrollY;
     els.forEach(function (x) { x.setAttribute('data-dnui-folded', ''); });
-    var f = folded = { els: els, spot: spot, at: now() };
-    root.classList.add('dnui-folded');
-    note('fold', '#' + (spot.id || '') + ' ' + els.length);
-    // (Its pictures in, then unfolded when the page is idle.)
-    var waits = [];
+    // Its pictures read while it's folded away, lazy ones too (so it comes
+    // back the size it stays: nothing growing above the visitor afterwards).
+    var pending = [];
     els.forEach(function (x) {
       each(x.querySelectorAll('img'), function (i) {
-        if (i.complete || i.loading === 'lazy') return;
-        waits.push(new Promise(function (ok) { i.addEventListener('load', ok); i.addEventListener('error', ok); }));
+        if (i.loading === 'lazy') i.loading = 'eager';
+        if (!i.complete) pending.push(i);
       });
     });
-    Promise.race([Promise.all(waits), new Promise(function (ok) { setTimeout(ok, 10000); })]).then(function () {
+    // Where what's folded would be, the end of the page above the place:
+    // a spinner there while its pictures are still coming, should the
+    // visitor scroll up that far before they're in.
+    var wait = null;
+    if (pending.length) {
+      wait = document.createElement('div');
+      wait.className = 'dnui-fold-wait';
+      wait.setAttribute('role', 'status');
+      wait.setAttribute('aria-label', 'Loading');
+      wait.innerHTML = '<span></span>';
+      main.insertBefore(wait, main.firstChild);
+    }
+    var f = folded = { els: els, spot: spot, at: now(), wait: wait };
+    root.classList.add('dnui-folded');
+    // (How much is folded away, for where it's scrolled to as kept for Back.)
+    f.shift = Math.max(0, was - (spot.getBoundingClientRect().top + window.scrollY));
+    note('fold', '#' + (spot.id || '') + ' ' + els.length + ' pictures=' + pending.length);
+    f.pending = function () {
+      pending = pending.filter(function (i) { return i.isConnected && !i.complete; });
+      return pending.length > 0 && now() - f.at < 30000;
+    };
+    var waits = pending.map(function (i) { return new Promise(function (ok) { i.addEventListener('load', ok); i.addEventListener('error', ok); }); });
+    Promise.race([Promise.all(waits), new Promise(function (ok) { setTimeout(ok, 30000); })]).then(function () {
+      if (folded !== f) return;
+      // Waited on (the visitor's at the top of what shows): at once.
+      if (f.wanted) { unfold(true); return; }
       setTimeout(function () {
-        (window.requestIdleCallback || function (fn) { setTimeout(fn, 200); })(function () { if (folded === f) unfold(); }, { timeout: 1500 });
+        (window.requestIdleCallback || function (fn) { setTimeout(fn, 200); })(function () { if (folded === f) unfold(true); }, { timeout: 1500 });
       }, 600);
     });
     return true;
   }
-  function unfold() {
+  // Heading up into what's folded: once its pictures are in (a spinner
+  // where it ends meanwhile). Going to something in it: at once (force).
+  // (`going`: on the way somewhere else, so the place isn't held.)
+  function unfold(force, going) {
     var f = folded;
     if (!f) return false;
+    if (!force && f.pending && f.pending()) {
+      if (!f.wanted) note('fold wait', '#' + (f.spot.id || ''));
+      f.wanted = true;
+      root.classList.add('dnui-fold-waiting');
+      return false;
+    }
     folded = null;
     var smooth = root.style.scrollBehavior, before = f.spot.getBoundingClientRect().top;
+    if (f.wait) f.wait.remove();
+    root.classList.remove('dnui-fold-waiting');
     f.els.forEach(function (x) { x.removeAttribute('data-dnui-folded'); });
     root.classList.remove('dnui-folded');
-    root.style.scrollBehavior = 'auto';
-    window.scrollBy({ top: f.spot.getBoundingClientRect().top - before, left: 0, behavior: 'instant' });
-    root.style.scrollBehavior = smooth;
+    // (Where it shows stays put; not on the way somewhere, where WebKit
+    // would let this win over the scroll that follows.)
+    if (!going) {
+      root.style.scrollBehavior = 'auto';
+      window.scrollBy({ top: f.spot.getBoundingClientRect().top - before, left: 0, behavior: 'instant' });
+      root.style.scrollBehavior = smooth;
+    }
     note('unfold', '#' + (f.spot.id || '') + ' y=' + Math.round(window.scrollY));
-    keep(f.spot, f.els);
+    if (!going && !glide) keep(f.spot, f.els, f.wanted);
     return true;
   }
   // An element kept where it is in the window a while (pictures above it
   // still coming in: for as long as any of them is, lazy ones too, up to
   // twenty seconds), until the visitor scrolls.
   var keeping = null;
-  function keep(el, above) {
+  // (`live`: the visitor's already scrolling this way, and any turn of the
+  // wheel is theirs, not the end of an earlier scroll.)
+  function keep(el, above, live) {
     if (keeping) keeping();
-    var want = el.getBoundingClientRect().top, start = Date.now(), until = start + 1500, mine = false, began = now();
+    var want = el.getBoundingClientRect().top, start = Date.now(), until = start + 1500, mine = false, began = live ? -Infinity : now();
     var imgs = [];
     (above || []).forEach(function (x) { each(x.querySelectorAll('img'), function (i) { imgs.push(i); }); });
     var checked = 0;
@@ -1085,7 +1126,7 @@
     var u = new URL(a.getAttribute('href'), location.href), el = null;
     if (path(u) !== path(location)) return;
     try { el = document.getElementById(decodeURIComponent(u.hash.slice(1))); } catch (_) {}
-    if (el && el.closest('[data-dnui-folded]')) unfold();
+    if (el && el.closest('[data-dnui-folded]')) unfold(true);
   }, true);
   // (What a landing did, for when one goes wrong: __dnuiNavLog in the console.)
   function note(what, more) {
@@ -1137,10 +1178,10 @@
 
   // (Keeping what else is there: a photo open full screen, say.)
   function save() {
-    unfold();
     var state = {};
     for (var k in (history.state || {})) state[k] = history.state[k];
-    state.dnuiPage = true; state.n = state.n || 0; state.y = window.scrollY;
+    // (Folded: where it would be with what's folded back.)
+    state.dnuiPage = true; state.n = state.n || 0; state.y = window.scrollY + (folded ? folded.shift || 0 : 0);
     try { history.replaceState(state, ''); } catch (_) {}
   }
 
@@ -2587,7 +2628,7 @@
     var spot = id && document.getElementById(id);
     if (!spot) return;
     // (Folded away, the browser couldn't go there: unfolded, then there.)
-    if (spot.closest('[data-dnui-folded]')) { unfold(); spot.scrollIntoView({ behavior: 'instant', block: 'start' }); }
+    if (spot.closest('[data-dnui-folded]')) { unfold(true, true); spot.scrollIntoView({ behavior: 'instant', block: 'start' }); }
     var done = false;
     var hash = location.hash;
     function settle() {
@@ -2608,7 +2649,7 @@
     dropHold();
     if (keeping) keeping();
     if (state && state.dnuiPage) step = state.n || 0;
-    unfold();
+    unfold(true, true);
     steer();
     var el = null;
     try { el = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null; } catch (_) {}
@@ -2623,25 +2664,93 @@
     root.style.scrollBehavior = smooth;
     if (far && el && !(state && state.dnuiPage && typeof state.y === 'number')) holdAt(el);
   }
+  // (Whether a link goes on to the very next one of the things it's in,
+  // a project's Next button.)
+  function nextOf(a, spot) {
+    for (var x = a; x && x.parentElement && x.parentElement !== spot.parentElement; x = x.parentElement) {}
+    return !!(x && x.parentElement === spot.parentElement && x.nextElementSibling === spot);
+  }
+  // A glide on to the next one; presses on the way counted (`more`), and
+  // gone on with from where it lands, in turn. Scrolling by hand ends it.
+  var glide = null;
+  function glideOn(spot) {
+    var g = glide = { more: 0 };
+    function stop() { if (glide === g) glide = null; ['wheel', 'touchstart'].forEach(function (k) { window.removeEventListener(k, mine); }); }
+    function mine() { g.more = 0; g.manual = true; }
+    ['wheel', 'touchstart'].forEach(function (k) { window.addEventListener(k, mine, { passive: true }); });
+    (function go(spot) {
+      history.pushState({ dnuiPage: true, n: step, y: 0 }, '', '#' + encodeURIComponent(spot.id));
+      lastHash = location.hash;
+      dropHold();
+      // (What's folded above, back where it was, the window held still;
+      // the glide from the next frame, as WebKit drops it otherwise.)
+      var later = unfold(true);
+      if (keeping) keeping();
+      steer();
+      note('next', location.hash + (g.more ? ' +' + g.more : ''));
+      function to() { return Math.max(0, spot.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(spot).scrollMarginTop) || 0)); }
+      var tries = 0, last = -1, still = 0, began = Date.now();
+      (later ? requestAnimationFrame : function (fn) { fn(); })(function () {
+        if (glide !== g) return;
+        began = Date.now();
+        window.scrollTo({ top: to(), left: 0, behavior: reduced() ? 'instant' : 'smooth' });
+        requestAnimationFrame(watch);
+      });
+      function watch() {
+        if (glide !== g) return;
+        var y = window.scrollY;
+        still = Math.abs(y - last) < 1 ? still + 1 : 0;
+        last = y;
+        // (Landed, or stopped: some frames without moving.)
+        if (still < 6 && Date.now() - began < 4000) { requestAnimationFrame(watch); return; }
+        // (Cut short, by pictures coming in above: on again.)
+        if (!g.manual && Math.abs(y - to()) > 4 && tries++ < 3) {
+          began = Date.now(); still = 0;
+          window.scrollTo({ top: to(), left: 0, behavior: reduced() ? 'instant' : 'smooth' });
+          requestAnimationFrame(watch);
+          return;
+        }
+        var on = null;
+        // (On: where the Next button of the one it landed on goes.)
+        if (g.more > 0) each(spot.querySelectorAll('a[href*="#"]'), function (l) {
+          if (on) return;
+          var t = null;
+          try { t = new URL(l.getAttribute('href'), location.href); t = path(t) === path(location) && t.hash && document.getElementById(decodeURIComponent(t.hash.slice(1))); } catch (_) { t = null; }
+          if (t && nextOf(l, t)) on = t;
+        });
+        if (on) { g.more--; go(on); return; }
+        stop();
+        if (!g.manual) holdAt(spot);
+      }
+    })(spot);
+  }
   // (Where it was, kept as a place on it is gone to.)
   window.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target.closest && e.target.closest('a[href*="#"]');
     if (!a || (a.target && a.target !== '_self')) return;
     var u = new URL(a.getAttribute('href'), location.href);
-    if (!(u.origin === location.origin && path(u) === path(location) && u.hash && u.hash !== location.hash)) return;
+    if (!(u.origin === location.origin && path(u) === path(location) && u.hash)) return;
+    var spot = null;
+    try { spot = document.getElementById(decodeURIComponent(u.hash.slice(1))); } catch (_) {}
+    // A Next button (on to the very next one, from the one before it):
+    // a glide there, the way it reads, however far; pressed again on the
+    // way, on to the one after, each in turn.
+    if (glide || (spot && !(stack && stack.tm) && !moment && nextOf(a, spot))) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (glide) { glide.more++; note('next queued', '+' + glide.more); return; }
+      save();
+      glideOn(spot);
+      return;
+    }
+    if (u.hash === location.hash) return;
     save();
     // A place far down this page (a project, from the list of them at the
     // top): gone to with what's above it folded away, as a page opened
     // there is, so pictures still coming in above can't push it out of
     // sight or leave the window blank on the way.
-    var spot = null;
-    try { spot = document.getElementById(decodeURIComponent(u.hash.slice(1))); } catch (_) {}
     if (!spot || (stack && stack.tm) || moment || spot.getBoundingClientRect().top < window.innerHeight * 1.5) return;
-    // (Except on to the very next one, from the one before it, its Next
-    // button: that one scrolls there, the way it reads.)
-    for (var x = a; x && x.parentElement && x.parentElement !== spot.parentElement; x = x.parentElement) {}
-    if (x && x.parentElement === spot.parentElement && x.nextElementSibling === spot) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     history.pushState({ dnuiPage: true, n: step, y: 0 }, '', u.href);
