@@ -52,41 +52,59 @@
     return b;
   }
 
-  // One photo giving way to the next, as Keynote's transitions do.
+  // One photo giving way to the next, as Keynote's transitions do. Asked
+  // for again on the way, each photo in view carries on from just how it
+  // looks then (how faint, how far across), never from the start.
   function move(from, to, kind, direction, seconds) {
-    // The new photo is current at once; the old one stays in view only
-    // while it goes.
-    if (from && from !== to) { from.classList.remove('dnui-current'); from.style.zIndex = 0; }
+    var going = Array.prototype.filter.call(to.parentNode.children, function (c) { return c !== to && (c === from || c.dnuiMove); });
+    function look(el) {
+      if (!el.dnuiMove) return null;
+      var c = getComputedStyle(el), x = 0;
+      try { x = new DOMMatrix(c.transform === 'none' ? '' : c.transform).m41 / (el.offsetWidth || 1) * 100; } catch (_) {}
+      return { opacity: +c.opacity, transform: c.transform === 'none' ? 'none' : c.transform, x: x };
+    }
+    // (All looked at before any is stopped.)
+    var was = going.map(look), came = look(to), midway = !!came || was.some(function (w) { return w; });
+    going.concat([to]).forEach(function (el) { if (el.dnuiMove) { el.dnuiMove.cancel(); el.dnuiMove = null; } });
+    function gone(el) {
+      el.dnuiMove = null;
+      el.style.visibility = '';
+      // Its zoom is over: let it leave the GPU (a long slideshow would
+      // otherwise keep a layer per photo).
+      var image = imageOf(el);
+      if (image) image.style.willChange = '';
+      then(el);
+    }
+    // What waited for it to come to rest (its sharper picture).
+    function then(el) { var f = el.dnuiThen; el.dnuiThen = null; if (f) f(); }
+    going.forEach(function (el) { el.classList.remove('dnui-current'); el.style.zIndex = 0; });
     to.classList.add('dnui-current');
     to.style.zIndex = 1;
-    var done = function () {
-      if (from && from !== to) {
-        from.style.visibility = '';
-        // Its zoom is over: let it leave the GPU (a long slideshow would
-        // otherwise keep a layer per photo).
-        var gone = imageOf(from);
-        if (gone) gone.style.willChange = '';
-      }
-    };
-    if (!from || from === to || reduce || kind === 'none' || !to.animate) { done(); return; }
-    var time = { duration: kind === 'flip' ? 900 : 700, easing: 'ease-in-out', fill: 'none' };
-    var d = direction < 0 ? -1 : 1, incoming, outgoing;
-    if (kind === 'push') {
-      incoming = [{ transform: 'translateX(' + d * 100 + '%)' }, { transform: 'translateX(0)' }];
-      outgoing = [{ transform: 'translateX(0)' }, { transform: 'translateX(' + -d * 100 + '%)' }];
-    } else if (kind === 'movein') {
-      incoming = [{ transform: 'translateX(' + d * 100 + '%)' }, { transform: 'translateX(0)' }];
-      outgoing = [{ opacity: 1 }, { opacity: 1 }];
-    } else if (kind === 'flip') {
-      incoming = [{ transform: 'rotateY(' + -d * 90 + 'deg)', opacity: 0, offset: 0 }, { transform: 'rotateY(' + -d * 90 + 'deg)', opacity: 0, offset: 0.5 }, { transform: 'rotateY(0)', opacity: 1, offset: 1 }];
-      outgoing = [{ transform: 'rotateY(0)', opacity: 1, offset: 0 }, { transform: 'rotateY(' + d * 90 + 'deg)', opacity: 0, offset: 0.5 }, { transform: 'rotateY(' + d * 90 + 'deg)', opacity: 0, offset: 1 }];
-    } else {
-      incoming = [{ opacity: 0 }, { opacity: 1 }];
-      outgoing = [{ opacity: 1 }, { opacity: 0 }];
+    to.style.visibility = '';
+    if (!going.length || reduce || kind === 'none' || !to.animate) { going.forEach(gone); return; }
+    // (Already moving, it only slows to a stop: no second slow start.)
+    var time = { duration: kind === 'flip' ? 900 : midway ? 550 : 700, easing: midway ? 'cubic-bezier(.2,.6,.35,1)' : 'ease-in-out', fill: 'none' };
+    var d = direction < 0 ? -1 : 1, across = function (x) { return 'translateX(' + x + '%)'; };
+    var ahead = going.indexOf(from), led = ahead >= 0 && was[ahead] ? was[ahead].x : 0;
+    function incoming() {
+      if (kind === 'push' || kind === 'movein') return [{ transform: across(came ? came.x : (kind === 'push' ? led : 0) + d * 100) }, { transform: across(0) }];
+      if (kind === 'flip') return came ? [{ transform: came.transform, opacity: came.opacity }, { transform: 'rotateY(0deg)', opacity: 1 }]
+        : [{ transform: 'rotateY(' + -d * 90 + 'deg)', opacity: 0, offset: 0 }, { transform: 'rotateY(' + -d * 90 + 'deg)', opacity: 0, offset: 0.5 }, { transform: 'rotateY(0)', opacity: 1, offset: 1 }];
+      return [{ opacity: came ? came.opacity : 0 }, { opacity: 1 }];
     }
-    from.style.visibility = 'visible';
-    from.animate(outgoing, time);
-    to.animate(incoming, time).onfinish = done;
+    function outgoing(w) {
+      if (kind === 'push') return [{ transform: across(w ? w.x : 0) }, { transform: across((w ? w.x : 0) - (came ? came.x : led + d * 100)) }];
+      if (kind === 'movein') return [{ transform: across(w ? w.x : 0) }, { transform: across(w ? w.x : 0) }];
+      if (kind === 'flip') return [{ transform: w ? w.transform : 'rotateY(0deg)', opacity: w ? w.opacity : 1, offset: 0 }, { transform: 'rotateY(' + d * 90 + 'deg)', opacity: 0, offset: 0.5 }, { transform: 'rotateY(' + d * 90 + 'deg)', opacity: 0, offset: 1 }];
+      return [{ opacity: w ? w.opacity : 1 }, { opacity: 0 }];
+    }
+    going.forEach(function (el, i) {
+      el.style.visibility = 'visible';
+      var a = el.dnuiMove = el.animate(outgoing(was[i]), time);
+      a.onfinish = function () { if (el.dnuiMove === a) gone(el); };
+    });
+    var coming = to.dnuiMove = to.animate(incoming(), time);
+    coming.onfinish = function () { if (to.dnuiMove === coming) { to.dnuiMove = null; then(to); } };
     if (kind === 'kenburns') {
       var image = imageOf(to);
       if (image && image.animate) {
@@ -106,19 +124,39 @@
     }
   }
 
-  // A run of photos: steps, plays, and keeps its controls up to date.
+  // Once a photo's picture can be drawn at once (loaded and decoded), so it
+  // never comes in empty and then pops; one that takes too long comes anyway.
+  function drawable(item, fn) {
+    var im = imageOf(item);
+    if (!im || !im.decode || im.dnuiDecoded === im.src) { fn(); return; }
+    var over = false, src = im.src;
+    function end() { if (!over) { over = true; fn(); } }
+    im.loading = 'eager';
+    im.decode().then(function () { im.dnuiDecoded = src; end(); }, end);
+    setTimeout(end, 1500);
+  }
+
+  // A run of photos: steps, plays, and keeps its controls up to date. The
+  // photo asked for last (`index`) is the one it goes to; the one in view
+  // (`shown`) stays until that one can be drawn.
   function player(g, slides, show) {
-    var p = { index: -1, timer: null, playing: false };
+    var p = { index: -1, shown: null, asked: 0, timer: null, playing: false };
     var seconds = parseFloat(setting(g, 'interval', '5')) || 5;
     var kind = setting(g, 'transition', 'dissolve');
     p.go = function (n, direction) {
       var list = slides();
       if (!list.length) return;
       n = (n + list.length) % list.length;
-      var from = p.index >= 0 ? list[p.index] : null;
-      if (from === list[n] && p.index >= 0) return;
-      move(from, list[n], kind, direction === undefined ? (n >= p.index ? 1 : -1) : direction, seconds);
+      if (n === p.index && p.shown === list[n]) return;
+      var to = list[n], mine = ++p.asked, way = direction === undefined ? (n >= p.index ? 1 : -1) : direction;
+      function arrive() {
+        if (mine !== p.asked || !to.parentNode) return;
+        var from = p.shown && p.shown.parentNode === to.parentNode ? p.shown : null;
+        p.shown = to;
+        if (from !== to) move(from, to, kind, way, seconds);
+      }
       p.index = n;
+      if (p.shown) drawable(to, arrive); else arrive();
       if (show) show(n, list);
       if (p.playing) p.schedule();
     };
@@ -148,7 +186,15 @@
       // (Shown at once as the page has it; the full-size one swapped in
       // once it's read, for the photo showing and the ones beside it.)
       var full = fullOf(original, item);
-      if (full && full !== image.src) image.setAttribute('data-dnui-full-src', full);
+      if (full && full !== image.src) {
+        image.setAttribute('data-dnui-full-src', full);
+        // (At the size the full one will be, so it doesn't grow then. A
+        // copy narrower than the width asked of the photo service is the
+        // whole picture already.)
+        var asked = /^https:\/\/cdn\.micro\.blog\/photos\/(\d+)x?\//.exec(image.src);
+        if (asked && original.complete && original.naturalWidth && original.naturalWidth < +asked[1]) image.removeAttribute('data-dnui-full-src');
+        else f.className = 'dnui-fit';
+      }
       f.appendChild(image);
       stage.appendChild(f);
       return f;
@@ -181,11 +227,22 @@
       if (!im) return;
       var url = im.getAttribute('data-dnui-full-src'), big = new Image();
       im.removeAttribute('data-dnui-full-src');
-      big.onload = function () { im.src = url; };
+      // Put in its place already decoded, the same size, and never while
+      // the photo's coming in: it only gets sharper.
+      function swap() {
+        var f = im.parentNode;
+        if (!f) return;
+        if (f.dnuiMove) { f.dnuiThen = swap; return; }
+        if (im.getAnimations && im.getAnimations().length) { im.src = url; return; }
+        big.alt = im.alt; big.className = im.className; big.dnuiDecoded = big.src;
+        f.replaceChild(big, im);
+      }
+      big.onload = function () { (big.decode ? big.decode() : Promise.resolve()).then(swap, swap); };
       big.src = url;
     }
     var p = player(g, function () { return slides; }, function (n) {
       sharpen(n); sharpen(n + 1); sharpen(n - 1);
+      [n + 1, n - 1].forEach(function (k) { var s = slides[(k + slides.length) % slides.length]; if (s !== slides[n]) drawable(s, function () {}); });
       count.textContent = (n + 1) + ' / ' + slides.length;
       caption.textContent = captionOf(items[n]);
       var to = pageLinkOf(items[n]);

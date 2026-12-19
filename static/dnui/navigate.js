@@ -2792,8 +2792,9 @@
   // before can't send it back to where it already is).
   function glideOn(spot) {
     // (One that's stopped moving, whatever stopped it, is over: never one
-    // left standing that every press after only adds to.)
-    if (glide && now() - (glide.moved || glide.began) > 500) stopGlide();
+    // left standing that every press after only adds to. Nor one on its way up to
+    // the list: Next goes on from what's in view.)
+    if (glide && (glide.up || now() - (glide.moved || glide.began) > 500)) stopGlide();
     var g = glide, from = g ? g.spot : readingOf(spot);
     var on = from ? nextAfter(from) : spot;
     if (!on) { note('next none', from && from.id); return; }
@@ -2801,26 +2802,50 @@
       if (on === g.spot) return;
       g.spot = on;
     } else {
-      g = glide = { spot: on, began: now() };
-      window.addEventListener('wheel', glideWheel, { capture: true, passive: false });
-      window.addEventListener('touchmove', stopGlide, { capture: true, passive: true });
-      window.addEventListener('keydown', glideKey, true);
-      dropHold();
-      // (What's folded above, back where it was with the window held
-      // still, before it moves.)
-      unfold();
-      if (keeping) keeping();
+      g = startGlide(on);
     }
     history.pushState({ dnuiPage: true, n: step, y: 0 }, '', '#' + encodeURIComponent(g.spot.id));
     lastHash = location.hash;
     steer();
     note('next', location.hash);
+    runGlide(g);
+  }
+  function startGlide(spot) {
+    var g = glide = { spot: spot, began: now() };
+    window.addEventListener('wheel', glideWheel, { capture: true, passive: false });
+    window.addEventListener('touchmove', stopGlide, { capture: true, passive: true });
+    window.addEventListener('keydown', glideKey, true);
+    dropHold();
+    // (What's folded above, back where it was with the window held
+    // still, before it moves.)
+    unfold();
+    if (keeping) keeping();
+    return g;
+  }
+  // Up the page to the list (a link marked `data-dnui-glide`): the same
+  // glide, however far, so it's plain which way the page went.
+  function glideUp(spot, hash, keyed) {
+    var g = startGlide(spot);
+    g.up = true;
+    if (location.hash !== hash) history.pushState({ dnuiPage: true, n: step, y: 0 }, '', hash);
+    lastHash = location.hash;
+    steer();
+    note('up', location.hash);
+    // (From the keyboard, Tab goes on from there, as the browser's own
+    // way to a place on the page has it.)
+    if (keyed) {
+      if (!spot.hasAttribute('tabindex')) { spot.tabIndex = -1; spot.setAttribute('data-dnui-arrival', ''); }
+      spot.focus({ preventScroll: true });
+    }
+    runGlide(g);
+  }
+  function runGlide(g) {
     var target = g.spot;
     function to() { return Math.max(0, Math.min(document.documentElement.scrollHeight - window.innerHeight, target.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(target).scrollMarginTop) || 0))); }
-    if (reduced()) { window.scrollTo({ top: to(), left: 0, behavior: 'instant' }); stopGlide(); holdAt(target); return; }
+    if (reduced()) { window.scrollTo({ top: to(), left: 0, behavior: 'instant' }); stopGlide(); if (!g.up) holdAt(target); return; }
     // From where it is now: a first press eases in and out; one on the way,
     // already moving, only eases out.
-    var y0 = window.scrollY, began = now(), moving = !!g.frame;
+    var y0 = window.scrollY, began = now(), moving = !!g.frame, last = null;
     var span = Math.min(1100, Math.max(450, 380 + Math.abs(to() - y0) * 0.12));
     cancelAnimationFrame(g.frame);
     (function frame() {
@@ -2828,13 +2853,17 @@
       g.moved = now();
       var t = Math.min(1, (now() - began) / span);
       var e = moving ? 1 - Math.pow(1 - t, 3) : (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      // (On the way up, pictures coming in above move the page on under
+      // the window, held still: the glide carries on from there.)
+      if (g.up && last !== null && e < .8 && Math.abs(window.scrollY - last) > 1) y0 += (window.scrollY - last) / (1 - e);
       var smooth = root.style.scrollBehavior;
       root.style.scrollBehavior = 'auto';
       window.scrollTo({ top: y0 + (to() - y0) * e, left: 0, behavior: 'instant' });
       root.style.scrollBehavior = smooth;
+      last = window.scrollY;
       if (t < 1) { g.frame = requestAnimationFrame(frame); return; }
       stopGlide();
-      holdAt(target);
+      if (!g.up) holdAt(target);
     })();
   }
   // (Where it was, kept as a place on it is gone to.)
@@ -2857,6 +2886,14 @@
       return;
     }
     stopGlide();
+    // A link marked to glide ("All projects", back up to the list).
+    if (spot && a.hasAttribute('data-dnui-glide') && !(stack && stack.tm) && !moment && spot.getBoundingClientRect().top < -1) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      save();
+      glideUp(spot, u.hash, e.detail === 0);
+      return;
+    }
     // (A search's result: up the page or down, and even to where the
     // address already is, it's gone to, once the search has closed and
     // put the page back where it was.)
@@ -2867,8 +2904,8 @@
     // the top, near or far), or a search's result: gone to with what's
     // above it folded away, as a page opened there is, so it's there at
     // once and pictures still coming in above can't push it out of sight
-    // or leave the window blank on the way. (Up the page, to the list: as
-    // the browser goes.)
+    // or leave the window blank on the way. (Up the page, to the list:
+    // the glide above.)
     if (!spot || (stack && stack.tm) || moment || (!fromSearch && spot.getBoundingClientRect().top <= 1)) return;
     e.preventDefault();
     if (!fromSearch) e.stopImmediatePropagation();
