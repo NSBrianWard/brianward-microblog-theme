@@ -36,7 +36,7 @@
                               <div class="img-gallery" style="--dnui-columns: 2; --dnui-gap: 12px; --dnui-ratio: auto" data-dnui-gallery="grid" data-dnui-autoplay="" data-dnui-controls="" data-dnui-lightbox="">
                               {{ range $dnuiJ14, $dnuiV14 := (index $dnuiP13 "images") }}
                               <figure data-dnui-reveal="zoom">
-                              <img src="{{ $dnuiV14 }}" alt="" />
+                              <img src="{{ $dnuiV14 }}" alt="" loading="lazy" decoding="async" />
                               </figure>
                               {{ end }}
                               </div>

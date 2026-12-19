@@ -2646,6 +2646,7 @@
   var lastHash = location.hash;
   function inPage(state) {
     lastHash = location.hash;
+    stopGlide();
     dropHold();
     if (keeping) keeping();
     if (state && state.dnuiPage) step = state.n || 0;
@@ -2670,80 +2671,93 @@
     for (var x = a; x && x.parentElement && x.parentElement !== spot.parentElement; x = x.parentElement) {}
     return !!(x && x.parentElement === spot.parentElement && x.nextElementSibling === spot);
   }
-  // A glide on to the next one; presses on the way counted (`more`), and
-  // gone on with from where it lands, in turn. Scrolling by hand ends it.
+  // The place a link in `spot` goes to that's the very next one after it
+  // (its Next button's).
+  function nextAfter(spot) {
+    var on = null;
+    each(spot.querySelectorAll('a[href*="#"]'), function (l) {
+      if (on) return;
+      var t = null;
+      try { t = new URL(l.getAttribute('href'), location.href); t = path(t) === path(location) && t.hash && document.getElementById(decodeURIComponent(t.hash.slice(1))); } catch (_) { t = null; }
+      if (t && nextOf(l, t)) on = t;
+    });
+    return on;
+  }
+  // A glide on to the next one: the page's own, aimed each frame at where
+  // the place is then (pictures coming in on the way can't throw it off).
+  // Pressed again on the way, the same glide goes on one further, at
+  // once, from wherever it's got to: every press does something there and
+  // then, none waits to fire later. Scrolling by hand, or any other click,
+  // stops it where it is.
   var glide = null;
+  function stopGlide() {
+    var g = glide;
+    if (!g) return;
+    glide = null;
+    cancelAnimationFrame(g.frame);
+    ['wheel', 'touchstart', 'keydown'].forEach(function (k) { window.removeEventListener(k, stopGlide, true); });
+    note('glide stop', location.hash);
+  }
   function glideOn(spot) {
-    var g = glide = { more: 0 };
-    function stop() { if (glide === g) glide = null; ['wheel', 'touchstart'].forEach(function (k) { window.removeEventListener(k, mine); }); }
-    function mine() { g.more = 0; g.manual = true; }
-    ['wheel', 'touchstart'].forEach(function (k) { window.addEventListener(k, mine, { passive: true }); });
-    (function go(spot) {
-      history.pushState({ dnuiPage: true, n: step, y: 0 }, '', '#' + encodeURIComponent(spot.id));
-      lastHash = location.hash;
+    var g = glide;
+    if (g) {
+      var on = nextAfter(g.spot);
+      if (!on) return;
+      g.spot = on;
+    } else {
+      g = glide = { spot: spot };
+      ['wheel', 'touchstart', 'keydown'].forEach(function (k) { window.addEventListener(k, stopGlide, true); });
       dropHold();
-      // (What's folded above, back where it was, the window held still;
-      // the glide from the next frame, as WebKit drops it otherwise.)
-      var later = unfold(true);
+      // (What's folded above, back where it was with the window held
+      // still, before it moves.)
+      unfold(true);
       if (keeping) keeping();
-      steer();
-      note('next', location.hash + (g.more ? ' +' + g.more : ''));
-      function to() { return Math.max(0, spot.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(spot).scrollMarginTop) || 0)); }
-      var tries = 0, last = -1, still = 0, began = Date.now();
-      (later ? requestAnimationFrame : function (fn) { fn(); })(function () {
-        if (glide !== g) return;
-        began = Date.now();
-        window.scrollTo({ top: to(), left: 0, behavior: reduced() ? 'instant' : 'smooth' });
-        requestAnimationFrame(watch);
-      });
-      function watch() {
-        if (glide !== g) return;
-        var y = window.scrollY;
-        still = Math.abs(y - last) < 1 ? still + 1 : 0;
-        last = y;
-        // (Landed, or stopped: some frames without moving.)
-        if (still < 6 && Date.now() - began < 4000) { requestAnimationFrame(watch); return; }
-        // (Cut short, by pictures coming in above: on again.)
-        if (!g.manual && Math.abs(y - to()) > 4 && tries++ < 3) {
-          began = Date.now(); still = 0;
-          window.scrollTo({ top: to(), left: 0, behavior: reduced() ? 'instant' : 'smooth' });
-          requestAnimationFrame(watch);
-          return;
-        }
-        var on = null;
-        // (On: where the Next button of the one it landed on goes.)
-        if (g.more > 0) each(spot.querySelectorAll('a[href*="#"]'), function (l) {
-          if (on) return;
-          var t = null;
-          try { t = new URL(l.getAttribute('href'), location.href); t = path(t) === path(location) && t.hash && document.getElementById(decodeURIComponent(t.hash.slice(1))); } catch (_) { t = null; }
-          if (t && nextOf(l, t)) on = t;
-        });
-        if (on) { g.more--; go(on); return; }
-        stop();
-        if (!g.manual) holdAt(spot);
-      }
-    })(spot);
+    }
+    history.pushState({ dnuiPage: true, n: step, y: 0 }, '', '#' + encodeURIComponent(g.spot.id));
+    lastHash = location.hash;
+    steer();
+    note('next', location.hash);
+    var target = g.spot;
+    function to() { return Math.max(0, Math.min(document.documentElement.scrollHeight - window.innerHeight, target.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(target).scrollMarginTop) || 0))); }
+    if (reduced()) { window.scrollTo({ top: to(), left: 0, behavior: 'instant' }); stopGlide(); holdAt(target); return; }
+    // From where it is now: a first press eases in and out; one on the way,
+    // already moving, only eases out.
+    var from = window.scrollY, began = now(), moving = !!g.frame;
+    var span = Math.min(1100, Math.max(450, 380 + Math.abs(to() - from) * 0.12));
+    cancelAnimationFrame(g.frame);
+    (function frame() {
+      if (glide !== g) return;
+      var t = Math.min(1, (now() - began) / span);
+      var e = moving ? 1 - Math.pow(1 - t, 3) : (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      var smooth = root.style.scrollBehavior;
+      root.style.scrollBehavior = 'auto';
+      window.scrollTo({ top: from + (to() - from) * e, left: 0, behavior: 'instant' });
+      root.style.scrollBehavior = smooth;
+      if (t < 1) { g.frame = requestAnimationFrame(frame); return; }
+      stopGlide();
+      holdAt(target);
+    })();
   }
   // (Where it was, kept as a place on it is gone to.)
   window.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target.closest && e.target.closest('a[href*="#"]');
-    if (!a || (a.target && a.target !== '_self')) return;
+    if (!a || (a.target && a.target !== '_self')) { stopGlide(); return; }
     var u = new URL(a.getAttribute('href'), location.href);
     if (!(u.origin === location.origin && path(u) === path(location) && u.hash)) return;
     var spot = null;
     try { spot = document.getElementById(decodeURIComponent(u.hash.slice(1))); } catch (_) {}
     // A Next button (on to the very next one, from the one before it):
     // a glide there, the way it reads, however far; pressed again on the
-    // way, on to the one after, each in turn.
-    if (glide || (spot && !(stack && stack.tm) && !moment && nextOf(a, spot))) {
+    // way, the glide goes on one further.
+    if (spot && !(stack && stack.tm) && !moment && nextOf(a, spot)) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (glide) { glide.more++; note('next queued', '+' + glide.more); return; }
-      save();
+      if (!glide) save();
       glideOn(spot);
       return;
     }
+    stopGlide();
     if (u.hash === location.hash) return;
     save();
     // A place far down this page (a project, from the list of them at the

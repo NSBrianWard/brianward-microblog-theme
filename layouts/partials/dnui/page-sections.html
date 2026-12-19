@@ -23,6 +23,7 @@
       {{- $isCover := findRE `(?i)\stitle="cover"` . 1 -}}
       {{- with findRE `\ssrc="[^"]*"` . 1 -}}
         {{- $src := htmlUnescape (replaceRE `^\ssrc="|"$` "" (index . 0)) -}}
+        {{- if and (findRE `(?i)^https?://` $src 1) (not (findRE `(?i)\.(gif|svg)(\?|#|$)|^https?://cdn\.micro\.blog/photos/` $src 1)) -}}{{- $src = printf "https://cdn.micro.blog/photos/1200x/%s" (urlquery $src) -}}{{- end -}}
         {{- if $isCover -}}{{- if not $chosen -}}{{- $chosen = $src -}}{{- end -}}{{- else -}}{{- $images = $images | append $src -}}{{- end -}}
       {{- end -}}
     {{- end -}}
