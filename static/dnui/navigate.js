@@ -585,7 +585,7 @@
   function placeFront() {
     root.style.setProperty('--dnui-front-gap', '0px');
     var first = main.getBoundingClientRect().top + window.scrollY;
-    root.style.setProperty('--dnui-front-gap', Math.max(0, Math.round(stack.top + 22 + (stack.tm ? stack.tm.depth : 0) - first)) + 'px');
+    root.style.setProperty('--dnui-front-gap', Math.max(0, Math.round(stack.top + (stack.tm ? lead() + stack.tm.depth : 22) - first)) + 'px');
     if (stack.tm) {
       root.style.setProperty('--dnui-front-h', 'calc(100dvh - ' + Math.round(main.getBoundingClientRect().top + window.scrollY) + 'px)');
       // (The categories beside it: level with its top, or between Back and
@@ -594,7 +594,7 @@
       if (stack.tm.back) {
         root.style.setProperty('--dnui-tm-back-w', stack.tm.back.offsetWidth + 'px');
         root.style.setProperty('--dnui-tm-back-h', stack.tm.back.offsetHeight + 'px');
-        root.style.setProperty('--dnui-tm-back-top', (topOf() + 8) + 'px');
+        root.style.setProperty('--dnui-tm-back-top', (topOf() + (narrow() ? 0 : 8)) + 'px');
       }
       if (stack.tm.link) root.style.setProperty('--dnui-tm-link-w', (stack.tm.link.offsetWidth + 8) + 'px');
       if (stack.tm.arrows) root.style.setProperty('--dnui-tm-arrows-w', stack.tm.arrows.offsetWidth + 'px');
@@ -2124,10 +2124,12 @@
              radius: getComputedStyle(it.el).borderTopLeftRadius || '22px' };
   }
   // How many stand behind, and how far apart (nearer, further apart).
-  function depths() {
-    var phone = innerWidth < 640;
-    return phone ? [22, 18, 14] : [32, 26, 21, 17];
-  }
+  // A phone's layout (as the styles have it).
+  function narrow() { return innerWidth <= 760 || (innerWidth < 1024 && innerHeight <= 500); }
+  function depths() { return !narrow() ? [32, 26, 21, 17] : innerHeight <= 500 ? [18, 12] : [21, 16, 11]; }
+  // From under the header to the furthest item: on a phone, room for the
+  // strip of filters, if there is one.
+  function lead() { return !narrow() ? 22 : root.classList.contains('dnui-tm-has-cats') ? 47 : 6; }
   function timeline(q, list) {
     var tm = q, gaps = depths();
     tm.depth = gaps.reduce(function (a, b) { return a + b; }, 0) + 6;
@@ -2302,6 +2304,123 @@
   });
   window.addEventListener('keyup', function (e) { if (keyed && (e.key === keyed.key || e.key === 'Meta')) keyUp(); });
   window.addEventListener('blur', keyUp);
+  // Swiped up or down, the stack steps: down, the item in front is drawn
+  // aside and an older one comes forward (the up arrow's way); up, a newer
+  // one comes in front. An item longer than its card scrolls as ever, and
+  // steps only when it's swiped on from its top or its end. Anywhere above
+  // the card, over the stack itself, always steps.
+  function swipeable(t) {
+    var tm = stack && stack.tm;
+    if (!tm || tm.none || tm.leaving || !t) return null;
+    if (document.querySelector('dialog[open], .dnui-settings-open, [aria-modal=true], .dnui-viewer')) return null;
+    // (While it steps, what's under the finger is the transition's picture.)
+    if (t === root || t === document.body || (t.closest && t.closest('.dnui-tm'))) return tm;
+    if (!t.closest || !main.contains(t)) return null;
+    return t.closest('input,textarea,select,video,audio,[contenteditable]:not([contenteditable=false]),[role=slider]') ? null : tm;
+  }
+  // Whether the card itself would scroll that way (1 older: up to its top).
+  function scrolls(t, n) {
+    if (!main.contains(t) || root.hasAttribute('data-dnui-vt')) return false;
+    return n > 0 ? main.scrollTop > 1 : main.scrollTop + main.clientHeight < main.scrollHeight - 1;
+  }
+  var swipe = null;
+  function unswipe(spring) {
+    var s = swipe;
+    swipe = null;
+    if (s) springBack(s.card, spring);
+  }
+  function springBack(card, spring) {
+    if (!card || !card.classList.contains('dnui-tm-drag')) return;
+    function done() { card.classList.remove('dnui-tm-drag', 'dnui-tm-spring'); card.style.removeProperty('transform'); }
+    if (!spring || reduced()) { done(); return; }
+    card.classList.add('dnui-tm-spring');
+    card.style.transform = 'none';
+    setTimeout(function () { if (!swipe || swipe.card !== card) done(); }, 340);
+  }
+  window.addEventListener('touchstart', function (e) {
+    if (swipe) unswipe(true);
+    var t = e.target, f = e.touches[0];
+    if (e.touches.length !== 1 || !swipeable(t) || (window.visualViewport && visualViewport.scale > 1.01)) return;
+    swipe = { t: t, x: f.clientX, y: f.clientY, at: now(), n: 0, older: !scrolls(t, 1), newer: !scrolls(t, -1), last: f.clientY, lastAt: now(), speed: 0, d: 0 };
+  }, { passive: true });
+  window.addEventListener('touchmove', function (e) {
+    var s = swipe, f = e.touches[0];
+    if (!s) return;
+    if (e.touches.length !== 1 || !stack || !stack.tm) { unswipe(true); return; }
+    var dy = f.clientY - s.y, dx = f.clientX - s.x;
+    if (!s.n) {
+      if (Math.hypot(dx, dy) < 9) return;
+      // (Sideways, or the card's own to scroll: not a step.)
+      var n = dy > 0 ? 1 : -1;
+      if (Math.abs(dy) < Math.abs(dx) * 1.3 || !(n > 0 ? s.older : s.newer)) { swipe = null; return; }
+      s.n = n;
+      s.y = f.clientY;
+      dy = 0;
+      if (!reduced() && !root.hasAttribute('data-dnui-vt')) {
+        s.card = main;
+        main.classList.remove('dnui-tm-spring');
+        main.classList.add('dnui-tm-drag');
+      }
+    }
+    var at = now(), gap = Math.max(1, at - s.lastAt);
+    s.speed = s.speed * .6 + (f.clientY - s.last) / gap * .4;
+    s.last = f.clientY; s.lastAt = at;
+    s.d = Math.max(0, dy * s.n);
+    if (s.card && s.card === main) {
+      // (Nothing further that way: it hardly gives.)
+      var btn = s.n > 0 ? stack.tm.older : stack.tm.newer, give = btn.disabled ? .12 : 1;
+      var pull = 110 * (1 - Math.exp(-s.d * give / 170));
+      s.card.style.transform = s.n > 0 ? 'translateY(' + pull.toFixed(1) + 'px)' : 'translateY(' + (-pull * .3).toFixed(1) + 'px) scale(' + (1 - pull * .0007).toFixed(4) + ')';
+    }
+  }, { passive: true });
+  window.addEventListener('touchcancel', function () { unswipe(true); }, { passive: true });
+  window.addEventListener('touchend', function (e) {
+    var s = swipe;
+    if (!s) return;
+    var tm = stack && stack.tm, sel = window.getSelection && getSelection(), btn = tm && (s.n > 0 ? tm.older : tm.newer);
+    var flick = now() - s.lastAt < 90 && s.speed * s.n > .3 && s.d > 18;
+    if (!s.n || !tm || btn.disabled || (sel && !sel.isCollapsed) || !(s.d > 64 || flick)) { unswipe(true); return; }
+    swipe = null;
+    // (From where the finger left it; back in place if nothing came.)
+    if (s.card) setTimeout(function () { if (s.card === main) springBack(s.card, true); }, 900);
+    stepBy(s.n);
+  }, { passive: true });
+  // The same with two fingers on a trackpad (or a wheel): one step a swipe,
+  // its coasting no more. One that begins as the item is being read, its
+  // card still scrolling or only just stopped, isn't one.
+  var rolled = { at: -1e9, sum: 0, used: false, top: 0, low: 0, n: 0, ok: false }, readAt = -1e9;
+  var stillFor = 0;
+  function stilled() {
+    clearTimeout(stillFor);
+    stillFor = setTimeout(function () { root.classList.remove('dnui-tm-still'); }, 180);
+  }
+  document.addEventListener('scroll', function (e) { if (e.target === main) readAt = now(); }, { capture: true, passive: true });
+  window.addEventListener('wheel', function (e) {
+    var tm = swipeable(e.target), r = rolled, at = e.timeStamp || now();
+    if (!tm || e.ctrlKey || e.metaKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+    var by = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1), size = Math.abs(by), n = by < 0 ? 1 : -1;
+    // (A fresh push while the last one coasts: it had died down, and jumps.
+    // Only once it was past its quickest: a swipe gathers speed as it starts.)
+    var fresh = at - r.at > 200 || n !== r.n || (r.used && r.low < r.top * .5 && size > r.low * 2.5 + 12);
+    r.at = at;
+    if (!fresh && r.used) stilled();
+    if (fresh) {
+      root.classList.remove('dnui-tm-still');
+      r.sum = 0; r.used = false; r.n = n; r.top = r.low = size;
+      r.ok = !scrolls(e.target, n) && (!main.contains(e.target) || now() - readAt > 350);
+    }
+    if (size > r.top) r.top = r.low = size;
+    r.low = Math.min(r.low, size);
+    if (!r.ok || r.used) return;
+    r.sum += size;
+    if (r.sum < 60) return;
+    r.used = true;
+    if ((n > 0 ? tm.older : tm.newer).disabled) return;
+    // (What's left of its coasting doesn't scroll the item it brought.)
+    root.classList.add('dnui-tm-still');
+    stilled();
+    stepBy(n);
+  }, { passive: true });
   // Back from the stack, once however often it's pressed: the clicks after
   // the first (the button pressed again and again as the stack goes) do
   // nothing, and don't fall through to what comes in under where it was.
@@ -2370,7 +2489,7 @@
   }
   function layers() {
     var tm = stack.tm, gaps = depths(), front = main.getBoundingClientRect();
-    var top = stack.top + 22 + tm.depth, off = 0;
+    var top = stack.top + lead() + tm.depth, off = 0;
     // An item still behind after a step keeps its layer as it was (its
     // pictures already drawn), only moved: built again, they'd snap in
     // after the step, flickering.
@@ -2382,7 +2501,7 @@
       var it = tm.items[tm.at + k];
       off += gaps[k - 1];
       if (!it) continue;
-      var s = 1 - k * (innerWidth < 640 ? .05 : .045);
+      var s = 1 - k * (narrow() ? .05 : .045);
       var was = kept[it.path];
       var layer = was ? was.el : document.createElement('div'), c = was ? was.c : copyOf(it), inner = was ? was.inner : document.createElement('div');
       if (!was) each(c.node.querySelectorAll('img'), function (x) { x.loading = 'eager'; x.decoding = 'sync'; });
