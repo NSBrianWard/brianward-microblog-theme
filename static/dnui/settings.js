@@ -132,6 +132,8 @@
     root.style.removeProperty('--dnui-settings-bottom');
     if (home && panel) { var at = home[0]; if (at && at.isConnected) at.insertBefore(panel, home[1] && home[1].parentNode === at ? home[1] : null); }
     home = null;
+    // (What measures the page can again: it's its own size.)
+    document.dispatchEvent(new CustomEvent('dnui:settingsclosed'));
   }
   // A click on the page (not on the settings) brings it forward, then does
   // what it was for (a link opens, a button presses) once the page is

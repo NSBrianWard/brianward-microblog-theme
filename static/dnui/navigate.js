@@ -560,7 +560,7 @@
     // without its easing or a scroll-driven change).
     // (Settings, open over it, draws the page on a sheet, the window's own
     // background put aside for it meanwhile: read past that too.)
-    var aside = document.querySelector('.dnui-settings-sheet') ? [root, document.body].map(function (el) {
+    var aside = drawnBack() ? [root, document.body].map(function (el) {
       var k = [el, el.style.getPropertyValue('background'), el.style.getPropertyPriority('background')];
       el.style.removeProperty('background');
       return k;
@@ -635,7 +635,7 @@
       // (Again when what's in it grows or shrinks: a picture loaded.)
       var at = main, kid = main.firstElementChild, last = kid.offsetHeight;
       pinWatch = new ResizeObserver(function () {
-        if (main !== at || root.hasAttribute('data-dnui-vt') || Math.abs(kid.offsetHeight - last) <= 1) return;
+        if (main !== at || root.hasAttribute('data-dnui-vt') || drawnBack() || Math.abs(kid.offsetHeight - last) <= 1) return;
         pin();
       });
       pinWatch.observe(kid);
@@ -2109,7 +2109,7 @@
       });
       markTerms(tm);
       if (guessed) { root.classList.add('dnui-tm-has-cats'); refitSoon(0); }
-      else placeFront();
+      else if (!drawnBack()) placeFront();
     });
     document.body.appendChild(tm.cats);
     markTerms(tm);
@@ -2199,6 +2199,14 @@
   function refit() {
     if (!stack || !stack.tm || !stack.tm.el) return;
     if (root.hasAttribute('data-dnui-vt')) { refitSoon(120); return; }
+    // (Settings open: the new colours alone. The page is drawn back, smaller,
+    // and measured so it would be placed wrong: measured once it's itself.)
+    if (drawnBack()) {
+      look(stack.top);
+      tintRGB();
+      if (stack.tm.draw) stack.tm.draw();
+      return;
+    }
     var gaps = depths();
     stack.tm.depth = gaps.reduce(function (a, b) { return a + b; }, 0) + 6;
     stack.top = topOf();
@@ -2217,6 +2225,10 @@
     if (stack.tm) refitSoon(root.hasAttribute('data-dnui-vt') ? 120 : 0);
     else if (!root.hasAttribute('data-dnui-vt')) look(stack.top);
   });
+  // Whether the page is drawn back behind Settings (until it's all the way
+  // forward again).
+  function drawnBack() { return !!document.querySelector('.dnui-settings-sheet'); }
+  document.addEventListener('dnui:settingsclosed', function () { if (stack && stack.tm) refit(); });
   function refitSoon(ms) {
     clearTimeout(refitting);
     refitting = setTimeout(refit, ms);
@@ -2472,7 +2484,7 @@
       var fresh = found.items.filter(function (it) { delete it.box; return !have[it.path]; });
       if (way === 'next') { tm.items = tm.items.concat(fresh); tm.next = found.next || null; }
       else { tm.items = fresh.concat(tm.items); tm.at += fresh.length; tm.prev = found.prev || null; }
-      if (!root.hasAttribute('data-dnui-vt')) layers();
+      if (!root.hasAttribute('data-dnui-vt') && !drawnBack()) layers();
     }).catch(function () { tm[way] = null; }).then(function () { tm['loading' + way] = null; });
     return p;
   }
