@@ -571,7 +571,9 @@
     root.removeAttribute('data-dnui-own-colour');
     aside.forEach(function (k) { if (k[1]) k[0].style.setProperty('background', k[1], k[2]); });
     root.style.setProperty('--dnui-behind-bg', was || 'Canvas');
-    root.style.setProperty('--dnui-page', own || was || 'Canvas');
+    // (On a dark page the card is the colour the item's page is when it's
+    // opened on its own, a little lighter than the darkest background.)
+    root.style.setProperty('--dnui-page', (dark ? was || own : own || was) || 'Canvas');
     root.style.setProperty('--dnui-behind-top', top + 'px');
     root.style.setProperty('--dnui-behind-sy', Math.max(.86, Math.min(.98, (innerHeight - top + 1) / innerHeight)).toFixed(4));
     root.style.setProperty('--dnui-behind-filter', dark ? 'brightness(.62)' : 'brightness(.86)');
