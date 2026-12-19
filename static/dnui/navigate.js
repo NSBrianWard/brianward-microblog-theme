@@ -2226,6 +2226,47 @@
     if (document.querySelector('dialog[open], .dnui-settings-open, [aria-modal=true]')) return;
     leave(stack.tm);
   });
+  // The up and down arrow keys are the stack's up and down arrows: a tap
+  // steps once, held down they coast. Not while typing, in a player or
+  // with something open in front, nor with another key (Command-Up, say).
+  var keyed = null;
+  function keyUp() {
+    if (!keyed) return;
+    var k = keyed;
+    keyed = null;
+    k.hold.end();
+    k.hold.show(false);
+  }
+  // Space, Page Up, Page Down, Home and End read the item in front, without
+  // clicking in it first (the window itself doesn't scroll).
+  var scrollKeys = { PageDown: .85, PageUp: -.85, ' ': .85, Home: -1e6, End: 1e6 };
+  window.addEventListener('keydown', function (e) {
+    var by = scrollKeys[e.key];
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && !by) return;
+    var tm = stack && stack.tm, t = e.target;
+    if (!tm || tm.none || tm.leaving || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || (e.shiftKey && e.key !== ' ')) return;
+    if (t && t.closest && t.closest('input,textarea,select,video,audio,[contenteditable]:not([contenteditable=false]),[role=slider],[role=listbox],[role=menu]')) return;
+    if (document.querySelector('dialog[open], .dnui-settings-open, [aria-modal=true]')) return;
+    if (by) {
+      // (Space on a button or link is its own.)
+      var card = document.querySelector('[data-dnui-main]');
+      if (!card || (e.key === ' ' && t && t.closest && t.closest('a,button,summary,[role=button]'))) return;
+      e.preventDefault();
+      card.scrollBy({ top: (e.shiftKey ? -by : by) * card.clientHeight, behavior: reduced() || e.repeat ? 'instant' : 'smooth' });
+      return;
+    }
+    e.preventDefault();
+    if (e.repeat && keyed && keyed.key === e.key) return;
+    keyUp();
+    // (Held since before the stack was there, it isn't a press of it.)
+    var btn = e.key === 'ArrowUp' ? tm.older : tm.newer;
+    if (e.repeat || btn.disabled) return;
+    keyed = { key: e.key, hold: btn.dnuiHold };
+    keyed.hold.show(true);
+    keyed.hold.begin();
+  });
+  window.addEventListener('keyup', function (e) { if (keyed && (e.key === keyed.key || e.key === 'Meta')) keyUp(); });
+  window.addEventListener('blur', keyUp);
   // Back from the stack, once however often it's pressed: the clicks after
   // the first (the button pressed again and again as the stack goes) do
   // nothing, and don't fall through to what comes in under where it was.
@@ -2335,7 +2376,8 @@
     tm.newer.disabled = tm.at === 0 && !tm.prev;
     tm.older.setAttribute('aria-label', tm.items[tm.at + 1] || !tm.next ? 'Older' : 'Older (next page)');
     tm.newer.setAttribute('aria-label', 'Newer');
-    tm.older.title = 'Older'; tm.newer.title = 'Newer';
+    tm.older.title = 'Older (↑)'; tm.newer.title = 'Newer (↓)';
+    tm.older.setAttribute('aria-keyshortcuts', 'ArrowUp'); tm.newer.setAttribute('aria-keyshortcuts', 'ArrowDown');
     tm.when.textContent = here.when || ((tm.at + 1) + ' of ' + tm.items.length);
   }
   // Reads ahead: the items either side, and the list's next (or last)
@@ -2401,10 +2443,7 @@
       clearTimeout(timer);
       if (tm.coast === n) { tm.coast = 0; tm.coasted = false; root.classList.remove('dnui-tm-coasting'); }
     }
-    btn.addEventListener('pointerdown', function (e) {
-      if (e.button !== 0 || btn.disabled) return;
-      pressed = true;
-      try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+    function begin() {
       stepBy(n);
       clearTimeout(timer);
       timer = setTimeout(function () {
@@ -2414,7 +2453,15 @@
         // (The next one queued now, the rest as each lands.)
         if (tm.queued == null) stepBy(n);
       }, 380);
+    }
+    btn.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || btn.disabled) return;
+      pressed = true;
+      try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+      begin();
     });
+    // (The same press from the keyboard: the up and down arrow keys.)
+    btn.dnuiHold = { begin: begin, end: end, show: function (on) { btn.classList.toggle('dnui-tm-pressed', on); } };
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (k) { btn.addEventListener(k, end); });
     btn.addEventListener('contextmenu', function (e) { if (pressed) e.preventDefault(); });
     btn.addEventListener('click', function (e) {
@@ -2648,6 +2695,8 @@
       button.addEventListener('pointerleave', function () { hover = press = false; paint(); });
       button.addEventListener('pointerdown', function () { press = true; paint(); });
       button.addEventListener('pointerup', function () { press = false; paint(); });
+      var show = button.dnuiHold.show;
+      button.dnuiHold.show = function (on) { show(on); press = on; paint(); };
       button.addEventListener('focus', function () { hover = true; paint(); });
       button.addEventListener('blur', function () { hover = false; paint(); });
       b.push(paint);
