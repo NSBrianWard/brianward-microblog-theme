@@ -575,6 +575,7 @@
         root.style.setProperty('--dnui-tm-back-h', stack.tm.back.offsetHeight + 'px');
         root.style.setProperty('--dnui-tm-back-top', (topOf() + 8) + 'px');
       }
+      if (stack.tm.link) root.style.setProperty('--dnui-tm-link-w', (stack.tm.link.offsetWidth + 8) + 'px');
       if (stack.tm.arrows) root.style.setProperty('--dnui-tm-arrows-w', stack.tm.arrows.offsetWidth + 'px');
       railMore(stack.tm);
       pin();
@@ -1803,7 +1804,7 @@
           outs[0].finished.then(fresh, fresh);
         }
         [at + 1, at + 2].forEach(function (i) { if (tm.items[i]) get(tm.items[i].url).catch(function () {}); });
-        if (at >= tm.items.length - 4) more(tm, 'next');
+        topUp(tm);
       } else {
         // The item in front isn't one of them: the newest comes forward.
         tm.at = -1;
@@ -2012,6 +2013,16 @@
     tm.back.setAttribute('aria-label', 'Back to ' + (listName || 'the list'));
     tm.back.addEventListener('click', function () { if (!root.hasAttribute('data-dnui-vt')) history.back(); });
     document.body.appendChild(tm.back);
+    // A page of the site opposite Back (Archive), if the site marks one.
+    var mark = document.querySelector('[data-dnui-tm-link][href]');
+    if (mark) {
+      tm.link = document.createElement('a');
+      tm.link.className = 'dnui-tm-link';
+      tm.link.href = mark.href;
+      tm.link.appendChild(document.createTextNode(mark.textContent.trim() || 'More'));
+      tm.link.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+      document.body.appendChild(tm.link);
+    }
     stack.tm = tm;
     termRail(tm);
     tm.el.addEventListener('click', function (e) {
@@ -2085,12 +2096,12 @@
   function dropTimeline(keepStack) {
     var tm = stack && stack.tm;
     if (!tm) return;
-    tm.el.remove(); tm.arrows.remove(); if (tm.back) tm.back.remove(); if (tm.cats) tm.cats.remove();
+    tm.el.remove(); tm.arrows.remove(); if (tm.back) tm.back.remove(); if (tm.link) tm.link.remove(); if (tm.cats) tm.cats.remove();
     nothing(tm, null);
     stack.tm = null;
     root.classList.remove('dnui-tm-on');
     root.classList.remove('dnui-tm-has-cats');
-    ['--dnui-tm-cats-top', '--dnui-tm-back-w', '--dnui-tm-back-h', '--dnui-tm-back-top', '--dnui-tm-arrows-w'].forEach(function (k) { root.style.removeProperty(k); });
+    ['--dnui-tm-cats-top', '--dnui-tm-back-w', '--dnui-tm-back-h', '--dnui-tm-back-top', '--dnui-tm-arrows-w', '--dnui-tm-link-w'].forEach(function (k) { root.style.removeProperty(k); });
     if (keepStack) placeFront();
   }
   // A copy of an item as it was in its list (inside copies of what held
@@ -2169,8 +2180,7 @@
     main.style.removeProperty('view-transition-name');
     tm.arrows.style.removeProperty('view-transition-name');
     [tm.at + 1, tm.at - 1, tm.at + 2, tm.at - 2, tm.at + 3].forEach(function (i) { if (tm.items[i]) get(tm.items[i].url).catch(function () {}); });
-    if (tm.at >= tm.items.length - 4) more(tm, 'next');
-    if (tm.at <= 2) more(tm, 'prev');
+    topUp(tm);
     tm.target = null;
     if (tm.draw) tm.draw();
     if (tm.queued != null) {
@@ -2178,6 +2188,24 @@
       tm.queued = null;
       setTimeout(function () { if (stack && stack.tm === tm && !root.hasAttribute('data-dnui-vt')) stepTo(tm, q); }, 0);
     }
+  }
+  // Kept ahead: a good run of items behind the one in front (older) and a
+  // few before it (newer), the list's pages read one after another until
+  // there are (a page may hold none of what's chosen), so the stack never
+  // thins out as it's stepped through.
+  var AHEAD = 12, BEHIND = 6;
+  function topUp(tm, at) {
+    if (!stack || stack.tm !== tm || tm.none) return;
+    var here = function () { return at != null ? at : tm.at; };
+    [['next', function () { return tm.items.length - 1 - here() < AHEAD; }],
+     ['prev', function () { return here() < BEHIND; }]].forEach(function (w) {
+      var way = w[0], short = w[1], href = tm[way];
+      if (!href || tm['loading' + way] || !short()) return;
+      more(tm, way).then(function () {
+        // (On, while there's more and the page read led somewhere new.)
+        if (tm[way] && tm[way] !== href) topUp(tm);
+      });
+    });
   }
   function more(tm, way) {
     var href = tm[way];
@@ -2201,6 +2229,8 @@
     var tm = stack && stack.tm;
     if (!tm || tm.none) return;
     var base = tm.queued != null ? tm.queued : tm.target != null ? tm.target : tm.at, j = base + n;
+    // (Reading on at once, from where it's going, not once it's there.)
+    if (n < 0) topUp(tm, Math.max(0, j)); else topUp(tm, Math.min(j, tm.items.length - 1));
     if (!tm.items[j]) {
       var way = n > 0 ? 'next' : 'prev';
       if (!tm[way]) return;
