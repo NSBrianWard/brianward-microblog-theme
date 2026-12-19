@@ -1207,13 +1207,13 @@
   function holdAt(el) {
     steer();
     dropHold();
-    var start = Date.now(), began = now(), until = start + 1500, mine = false, kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    var start = Date.now(), began = now(), until = start + 1500, mine = false, coasting = 0, kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
     dropHold = function () { mine = true; };
     // A scroll still coasting from before (the search's list flicked just
     // before a result was chosen) isn't the visitor's own, and doesn't move
     // this page either, even once the hold is over, until it stops.
     function moved(e) {
-      if (e.type === 'wheel' && wheelRun <= began) { if (e.cancelable) e.preventDefault(); return; }
+      if (e.type === 'wheel' && wheelRun <= began) { coasting = Date.now(); if (e.cancelable) e.preventDefault(); return; }
       mine = true;
       window.removeEventListener('wheel', moved);
     }
@@ -1227,6 +1227,11 @@
     (function again() {
       if (mine || Date.now() > until) {
         kinds.forEach(function (k) { if (k !== 'wheel') window.removeEventListener(k, moved); });
+        // (The wheel's, once nothing's coasting: left until a wheel turned,
+        // it kept the whole page it was for, and slowed scrolling.)
+        (function rest() {
+          if (Date.now() - coasting < 400) setTimeout(rest, 200); else window.removeEventListener('wheel', moved);
+        })();
         if (window.__dnuiSettling === mark) window.__dnuiSettling = null;
         return;
       }
@@ -1252,6 +1257,20 @@
     try { history.replaceState(state, ''); } catch (_) {}
   }
 
+  // A browser may hold on to the function a transition was given for good
+  // (Safari does), and with it all it can see: the transition itself, say,
+  // and so every picture it took of the page, hundreds of megabytes each
+  // time. So it's given one that lets go once it has run.
+  function once(fn) { return function () { var f = fn; fn = null; if (f) f(); }; }
+  // Those pictures go when the script's own memory is next tidied, which
+  // Safari does as that grows, the pictures not counted: a block it counts
+  // (never written to, so it costs nothing) has it tidy soon.
+  var tidying = 0;
+  function tidy() {
+    if (!/Apple/.test(navigator.vendor || '')) return;
+    clearTimeout(tidying);
+    tidying = setTimeout(function () { try { new ArrayBuffer(1.28e8); } catch (_) {} }, 60);
+  }
   function show(doc, next, url, push, y, back) {
     var style = next.getAttribute('data-dnui-main') || main.getAttribute('data-dnui-main') || 'none';
     var plan = null, early = null;
@@ -1442,8 +1461,10 @@
         if (landed) showInView();
         // (Taken over by the next swap, which tidies up after itself: its
         // own look isn't undone.)
-        if (moment && moment !== t) { moving = false; return; }
+        if (moment && moment !== t) { moving = false; t = null; tidy(); return; }
         if (moment === t) moment = null;
+        t = null;
+        tidy();
         root.removeAttribute('data-dnui-vt');
         root.removeAttribute('data-dnui-back');
         root.removeAttribute('data-dnui-grow');
@@ -1487,14 +1508,14 @@
         // into its card (the list's copy has it there), fading as it lands.
         if (plan === 'unstack' && stack && stack.card && stack.card.path === left && y === stack.y) into(stack.card);
         if (plan === 'step') nameStep(going, false);
-        var t = moment = document.startViewTransition(swap);
+        var t = moment = document.startViewTransition(once(swap));
         momentLeft = left;
         t.finished.then(done, done);
         // A page that isn't drawing never takes the picture the transition waits for.
-        setTimeout(function () { if (!swapped) { note('watchdog', 'no picture'); try { t.skipTransition(); } catch (_) {} swap(); done(); } }, 400);
+        setTimeout(function () { if (!swapped) { note('watchdog', 'no picture'); try { if (t) t.skipTransition(); } catch (_) {} swap(); done(); } }, 400);
         // Nor is a swap ever left half done: one still showing after four
         // seconds is ended, the page shown as it is.
-        setTimeout(function () { if (moment === t && root.hasAttribute('data-dnui-vt')) { note('watchdog', 'stuck swap'); try { t.skipTransition(); } catch (_) {} done(); } }, 4000);
+        setTimeout(function () { if (t && moment === t && root.hasAttribute('data-dnui-vt')) { note('watchdog', 'stuck swap'); try { t.skipTransition(); } catch (_) {} done(); } }, 4000);
         return (t.updateCallbackDone || Promise.resolve()).then(function () { swap(); return { fresh: fresh, added: added }; },
                                                                    function () { swap(); return { fresh: fresh, added: added }; });
       }
@@ -2382,10 +2403,30 @@
     tm.older.setAttribute('aria-keyshortcuts', 'ArrowUp'); tm.newer.setAttribute('aria-keyshortcuts', 'ArrowDown');
     tm.when.textContent = here.when || ((tm.at + 1) + ' of ' + tm.items.length);
   }
+  // The items of the page the stack was opened from are held in a copy that
+  // isn't drawn and loads nothing, not in that page itself: it, and all its
+  // pictures and players, would be kept as long as the stack, and as long
+  // as Back can come to it.
+  function unhold(tm) {
+    var live = [];
+    tm.items.forEach(function (it) { if (it.list && it.list.ownerDocument === document && !it.list.isConnected && live.indexOf(it.list) < 0) live.push(it.list); });
+    live.forEach(function (list) {
+      var copy = document.implementation.createHTMLDocument('').importNode(list, true);
+      var was = Array.prototype.slice.call(list.getElementsByTagName('*')), now = copy.getElementsByTagName('*');
+      var all = Array.prototype.slice.call(now);
+      tm.items.forEach(function (it) {
+        if (it.list !== list) return;
+        var i = was.indexOf(it.el);
+        if (i < 0 || !all[i]) return;
+        it.el = all[i]; it.list = copy;
+      });
+    });
+  }
   // Reads ahead: the items either side, and the list's next (or last)
   // page when the end draws near.
   function settleTimeline() {
     var tm = stack.tm;
+    unhold(tm);
     each(tm.el.querySelectorAll('.dnui-tm-layer'), function (l) { l.style.removeProperty('view-transition-name'); });
     main.style.removeProperty('view-transition-name');
     tm.arrows.style.removeProperty('view-transition-name');

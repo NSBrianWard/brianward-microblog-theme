@@ -156,6 +156,7 @@
         if (from !== to) move(from, to, kind, way, seconds);
       }
       p.index = n;
+      if (p.fill) p.fill(n);
       if (p.shown) drawable(to, arrive); else arrive();
       if (show) show(n, list);
       if (p.playing) p.schedule();
@@ -164,11 +165,22 @@
       clearTimeout(p.timer);
       if (p.playing) p.timer = setTimeout(function () { p.go(p.index + 1, 1); }, seconds * 1000);
     };
-    p.play = function (on) { p.playing = on && !reduce; p.schedule(); if (show) show(p.index, slides()); };
-    // A page group's view going away stops its slideshow.
-    document.addEventListener('dnui:viewhide', function (e) { if (p.playing && e.target.contains && e.target.contains(g)) p.play(false); });
+    p.play = function (on) {
+      p.playing = on && !reduce;
+      running = running.filter(function (r) { return r.p !== p; });
+      if (p.playing) running.push({ p: p, g: g });
+      p.schedule();
+      if (show) show(p.index, slides());
+    };
     return p;
   }
+  // A view or page going away stops its slideshows. (One listener for them
+  // all, and only those playing kept: one each, never taken off, kept every
+  // gallery, and the whole page it was on, for good.)
+  var running = [];
+  document.addEventListener('dnui:viewhide', function (e) {
+    running.slice().forEach(function (r) { if (!r.g.isConnected || (e.target.contains && e.target.contains(r.g))) r.p.play(false); });
+  });
 
   // Full screen, like Keynote's Play.
   function openViewer(g, start, playing, list) {
@@ -178,21 +190,27 @@
     viewer.className = 'dnui-viewer';
     viewer.setAttribute('role', 'dialog'); viewer.setAttribute('aria-modal', 'true'); viewer.setAttribute('aria-label', 'Photos');
     var stage = document.createElement('div'); stage.className = 'dnui-viewer-stage';
+    // Each photo's picture is there only while it's showing or near: all of
+    // them at once (every photo on the site, in a grid of them) is more
+    // than a browser has room for.
+    var sources = [];
     var slides = items.map(function (item) {
       var f = document.createElement('figure');
       var image = document.createElement('img');
       var original = imageOf(item);
-      image.src = original.currentSrc || original.src; image.alt = original.alt || '';
+      var src = original.currentSrc || original.src, source = { src: src, full: '' };
+      image.alt = original.alt || '';
+      sources.push(source);
       // (Shown at once as the page has it; the full-size one swapped in
       // once it's read, for the photo showing and the ones beside it.)
       var full = fullOf(original, item);
-      if (full && full !== image.src) {
-        image.setAttribute('data-dnui-full-src', full);
+      if (full && full !== src) {
+        source.full = full;
         // (At the size the full one will be, so it doesn't grow then. A
         // copy narrower than the width asked of the photo service is the
         // whole picture already.)
-        var asked = /^https:\/\/cdn\.micro\.blog\/photos\/(\d+)x?\//.exec(image.src);
-        if (asked && original.complete && original.naturalWidth && original.naturalWidth < +asked[1]) image.removeAttribute('data-dnui-full-src');
+        var asked = /^https:\/\/cdn\.micro\.blog\/photos\/(\d+)x?\//.exec(src);
+        if (asked && original.complete && original.naturalWidth && original.naturalWidth < +asked[1]) source.full = '';
         else f.className = 'dnui-fit';
       }
       f.appendChild(image);
@@ -222,11 +240,24 @@
     // its bars from the page, and the page behind doesn't scroll.
     document.documentElement.classList.add('dnui-viewing');
     var before = document.activeElement;
+    function fill(k) {
+      var im = slides[k] && slides[k].querySelector('img');
+      if (im && !im.getAttribute('src')) im.src = sources[k].src;
+    }
+    // Far from the one showing: an empty picture in its place again.
+    function empty(k) {
+      var f = slides[k], im = f.querySelector('img');
+      if (!im || !im.getAttribute('src') || f.dnuiMove || f === p.shown) return;
+      var bare = document.createElement('img');
+      bare.alt = im.alt;
+      f.replaceChild(bare, im);
+      sources[k].sharp = false;
+    }
     function sharpen(k) {
-      var im = slides[k] && slides[k].querySelector('img[data-dnui-full-src]');
-      if (!im) return;
-      var url = im.getAttribute('data-dnui-full-src'), big = new Image();
-      im.removeAttribute('data-dnui-full-src');
+      if (!slides[k] || !sources[k].full || sources[k].sharp) return;
+      fill(k);
+      var im = slides[k].querySelector('img'), url = sources[k].full, big = new Image();
+      sources[k].sharp = true;
       // Put in its place already decoded, the same size, and never while
       // the photo's coming in: it only gets sharper.
       function swap() {
@@ -241,8 +272,10 @@
       big.src = url;
     }
     var p = player(g, function () { return slides; }, function (n) {
+      var many = slides.length;
       sharpen(n); sharpen(n + 1); sharpen(n - 1);
-      [n + 1, n - 1].forEach(function (k) { var s = slides[(k + slides.length) % slides.length]; if (s !== slides[n]) drawable(s, function () {}); });
+      [n + 1, n - 1].forEach(function (k) { k = (k + many) % many; if (k !== n) { fill(k); drawable(slides[k], function () {}); } });
+      for (var k = 0; k < many; k++) { var off = Math.abs(k - n); if (Math.min(off, many - off) > 2) empty(k); }
       count.textContent = (n + 1) + ' / ' + slides.length;
       caption.textContent = captionOf(items[n]);
       var to = pageLinkOf(items[n]);
@@ -262,6 +295,8 @@
       if (!viewer.isConnected) return;
       window.removeEventListener('popstate', popped);
       if (marked) { marked = false; history.back(); }
+      p.playing = false;
+      running = running.filter(function (r) { return r.p !== p; });
       clearTimeout(p.timer);
       document.removeEventListener('keydown', keys, true);
       if (document.fullscreenElement === viewer && document.exitFullscreen) document.exitFullscreen().catch(function () {});
@@ -294,6 +329,7 @@
     prev.onclick = function () { p.go(p.index - 1, -1); };
     next.onclick = function () { p.go(p.index + 1, 1); };
     play.onclick = function () { p.play(!p.playing); };
+    p.fill = fill;
     var x0 = null;
     stage.addEventListener('pointerdown', function (e) { x0 = e.clientX; });
     stage.addEventListener('pointerup', function (e) {
@@ -492,6 +528,8 @@
       var tick = function () {
         clearTimeout(timer);
         timer = setTimeout(function () {
+          // (Its page gone: over.)
+          if (!g.isConnected) return;
           if (!paused) { var count = photos(g).length; if (count) f.go(f.index + 1 >= count ? 0 : f.index + 1); }
           tick();
         }, seconds * 1000);

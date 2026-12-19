@@ -377,7 +377,7 @@
     c.className = 'dnui-gl-canvas';
     c.setAttribute('aria-hidden', 'true');
     el.insertBefore(c, el.firstChild);
-    c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); self.draw = null; }, false);
+    c.addEventListener('webglcontextlost', function (e) { if (!self.gone) e.preventDefault(); self.draw = null; }, false);
     c.addEventListener('webglcontextrestored', function () { self.setup(); self.changed(); }, false);
     this.setup();
   }
@@ -434,9 +434,18 @@
     if (editor) this.still(scrub); else if (reduced()) this.still(0.5); else wake();
   };
   Scene.prototype.dispose = function () {
-    var lose = this.gl && this.gl.getExtension('WEBGL_lose_context');
-    if (lose) lose.loseContext();
+    // Down to nothing first: the canvas's own memory (a hundred megabytes
+    // or more at a large window's size) goes at once, not whenever the
+    // browser next tidies up.
+    this.gone = true;
     this.draw = null;
+    if (seen) seen.unobserve(this.el);
+    if (sized) sized.unobserve(this.el);
+    var gl = this.gl, lose = gl && gl.getExtension('WEBGL_lose_context');
+    this.canvas.width = this.canvas.height = 1;
+    if (lose) lose.loseContext();
+    this.gl = null;
+    if (this.el.__dnuiGL === this) this.el.__dnuiGL = null;
   };
 
   function frame() {
