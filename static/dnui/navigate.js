@@ -134,42 +134,60 @@
   // loaded: until then the last page's glow and colour stay.
   var ambient = null, layer = 0, asked = 0;
   function ready(src) {
-    if (!src) return Promise.resolve();
+    if (!src) return Promise.resolve(null);
     return new Promise(function (done) {
-      var img = new Image();
-      img.onload = function () { (img.decode ? img.decode() : Promise.resolve()).then(done, done); };
-      img.onerror = done;
-      setTimeout(done, 8000);
+      var img = new Image(), over = false, end = function (ok) { if (!over) { over = true; done(ok ? img : null); } };
+      img.onload = function () { (img.decode ? img.decode() : Promise.resolve()).then(function () { end(true); }, function () { end(true); }); };
+      img.onerror = function () { end(false); };
+      setTimeout(function () { end(false); }, 8000);
       img.src = src;
     });
   }
-  function glow(src) {
+  // The picture far out of focus: shrunk to a few pixels across, then
+  // brought back up in smooth steps (drawing only, so a picture from
+  // another site needn't allow it).
+  function blurred(canvas, img) {
+    var w = 16, h = Math.max(6, Math.round(w * innerHeight / Math.max(1, innerWidth)));
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var x = c.getContext('2d'); if (!x || !img.naturalWidth) return false;
+    x.imageSmoothingQuality = 'high';
+    var r = Math.max(w / img.naturalWidth, h / img.naturalHeight), dw = img.naturalWidth * r, dh = img.naturalHeight * r;
+    x.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    for (var k = 0; k < 3; k++) {
+      var n = document.createElement('canvas'); n.width = c.width * 4; n.height = c.height * 4;
+      var y = n.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, n.width, n.height); c = n;
+    }
+    canvas.width = c.width; canvas.height = c.height;
+    canvas.getContext('2d').drawImage(c, 0, 0);
+    return true;
+  }
+  function glow(src, img) {
     if (!ambient) {
-      if (!src) return;
+      if (!src || !img) return;
       ambient = document.createElement('div');
       ambient.className = 'dnui-ambient';
       ambient.setAttribute('aria-hidden', 'true');
-      ambient.innerHTML = '<i></i><i></i>';
+      ambient.innerHTML = '<canvas></canvas><canvas></canvas>';
       document.body.insertBefore(ambient, document.body.firstChild);
     }
     var layers = ambient.children, now = layers[layer];
     if (src && now.getAttribute('data-src') === src && now.classList.contains('dnui-on')) return;
     now.classList.remove('dnui-on');
-    if (!src) return;
+    if (!src || !img) return;
     layer = 1 - layer;
     var next = layers[layer];
+    try { if (!blurred(next, img)) return; } catch (_) { return; }
     next.setAttribute('data-src', src);
-    next.style.backgroundImage = 'url("' + src.replace(/"/g, '%22') + '")';
     next.classList.add('dnui-on');
   }
   function apply(found) {
     var mine = ++asked, value = found && found.tint, picture = found && found.picture;
-    ready(picture).then(function () {
+    ready(picture).then(function (img) {
       if (mine !== asked) return;
       if (value) { root.style.setProperty('--dnui-tint', value); root.setAttribute('data-dnui-tinted', ''); }
       else { root.style.removeProperty('--dnui-tint'); root.removeAttribute('data-dnui-tinted'); }
       try { root.dispatchEvent(new CustomEvent('dnui:tinted')); } catch (_) {}
-      glow(picture);
+      glow(picture, img);
     });
   }
   function tint() {
