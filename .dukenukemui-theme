@@ -86,6 +86,7 @@ static/dnui/lite-video.js
 static/dnui/navigate.js
 static/dnui/page-states.js
 static/dnui/post-kinds.js
+static/dnui/replies.js
 static/dnui/scene.js
 static/dnui/search.json
 static/dnui/settings.js
