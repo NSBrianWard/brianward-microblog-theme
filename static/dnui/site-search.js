@@ -195,6 +195,8 @@
     var q = input.value, r = find(q);
     if (input.parentNode) input.parentNode.classList.toggle('dnui-search-typed', !!q);
     list.textContent = ''; chips.textContent = ''; active = -1; input.removeAttribute('aria-activedescendant');
+    // (A new list starts at its top, however far down the last one was.)
+    if (list.parentNode) list.parentNode.scrollTop = 0;
     shown = [];
     if (!items) { if (filters) filters.hidden = true; return; }
     var counts = {}, hits = r.terms.length ? r.hits : items;
@@ -350,6 +352,11 @@
     body.addEventListener('touchstart', function () { dragged = false; }, { passive: true });
     body.addEventListener('touchmove', function () { dragged = true; }, { passive: true });
     body.addEventListener('touchend', function () { if (dragged && document.activeElement === input) input.blur(); dragged = false; }, { passive: true });
+    body.addEventListener('scrollend', function () { settle(body); });
+    if (window.ResizeObserver) {
+      var sized = new ResizeObserver(function () { settle(body); });
+      [body, list, chips].forEach(function (e) { sized.observe(e); });
+    }
     dlg.addEventListener('close', closed);
     document.body.appendChild(dlg);
   }
@@ -367,6 +374,14 @@
   // results aren't under it with nothing to scroll.
   function fit() {
     if (dlg && window.visualViewport) dlg.style.setProperty('--dnui-search-room', Math.round(visualViewport.height) + 'px');
+  }
+  // Scrolled with the keyboard up, then given its room as it goes: iOS
+  // leaves the list as far up as it was, even when all of it fits now, and
+  // what's above can't be scrolled back to. So it's put back in range, and
+  // once more when a fling that was still going has ended.
+  function settle(body) {
+    var most = Math.max(0, body.scrollHeight - body.clientHeight);
+    if (body.scrollTop > most) body.scrollTop = most;
   }
   // The page is pinned where it is while the panel is open: fixed in
   // place, so there's nothing to scroll (iOS otherwise hands part of a
