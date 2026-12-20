@@ -766,11 +766,17 @@
   });
 
   // Photos coming in: those in a grid or rows, as they're reached.
-  var turn = 0;
+  var turn = 0, scrolledTo = window.scrollY, scrolledAt = 0, rushUntil = 0;
+  window.addEventListener('scroll', function () {
+    var t = Date.now(), y = window.scrollY;
+    if (scrolledAt && t > scrolledAt && Math.abs(y - scrolledTo) / (t - scrolledAt) > 1.2) rushUntil = t + 300;
+    scrolledTo = y; scrolledAt = t;
+  }, { passive: true });
   function appear(tile) {
     var im = imageOf(tile);
     function show() {
       if (!im.classList.contains('dnui-unseen')) return;
+      if (Date.now() < rushUntil) { im.classList.remove('dnui-unseen', 'dnui-settling'); tile.classList.remove('dnui-tile-waiting'); return; }
       // (Those that come together follow one another, only just.)
       var now = Date.now(), wait = Math.max(0, Math.min(turn - now, 240));
       turn = Math.max(turn, now) + 40;
@@ -782,16 +788,21 @@
     function there() { return im.complete && im.naturalWidth > 0; }
     (function go() {
       if (!there()) {
+        // (Failed before it was asked after: there's no more to wait for.)
+        if (im.complete && im.getAttribute('src')) { show(); return; }
         im.addEventListener('load', go, { once: true });
         im.addEventListener('error', show, { once: true });
         return;
       }
+      if (Date.now() < rushUntil) { show(); return; }
+      // (A browser that never says it's decoded doesn't keep it.)
+      setTimeout(function () { if (there()) show(); }, 1500);
       // (Not decoded after all: a sharper copy took its place meanwhile.)
       (im.decode ? im.decode() : Promise.resolve()).then(show, function () { if (there()) show(); else go(); });
     })();
   }
   function arrivals(g) {
-    if (!window.IntersectionObserver || !/^(grid|justified)$/.test(g.getAttribute('data-dnui-gallery'))) return;
+    if (!window.IntersectionObserver || g.hasAttribute('data-dnui-reveal') || !/^(grid|justified)$/.test(g.getAttribute('data-dnui-gallery'))) return;
     if (!g.dnuiSeen) {
       g.dnuiSeen = new IntersectionObserver(function (list, seen) {
         list.forEach(function (e) { if (e.isIntersecting) { seen.unobserve(e.target); appear(e.target); } });
@@ -1149,10 +1160,12 @@
   document.addEventListener('dnui:viewswap', showViews);
   document.addEventListener('dnui:address', showViews);
   window.addEventListener('popstate', function () { if (!window.__dnuiListAt) showViews(); });
-  // Each gallery once (a page group's router brings in more views).
+  // Each gallery once (a page group's router brings in more views). By a
+  // mark of its own: an entrance's script (Interactions) marks what it
+  // watches too, and one with both was never set up.
   function start(root) {
     each((root || document).querySelectorAll('[data-dnui-gallery]'), function (g) {
-      if (!g.__dnuiReady) { g.__dnuiReady = true; setUp(g); }
+      if (!g.dnuiGallery) { g.dnuiGallery = true; setUp(g); }
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { showViews(); start(); }); else { showViews(); start(); }
