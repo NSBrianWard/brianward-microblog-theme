@@ -33,9 +33,9 @@
                               {{ with (index $dnuiP15 "body") }}{{ . | safeHTML }}{{ end }}
                               </div>
                               {{ if (index $dnuiP15 "images") }}
-                              <div class="img-gallery" style="--dnui-columns: 2; --dnui-gap: 12px; --dnui-ratio: auto" data-dnui-gallery="grid" data-dnui-autoplay="" data-dnui-controls="" data-dnui-lightbox="">
+                              <div class="img-gallery" style="--dnui-columns: 2; --dnui-gap: 12px; --dnui-ratio: auto" data-dnui-gallery="grid" data-dnui-autoplay="" data-dnui-controls="" data-dnui-lightbox="" data-dnui-reveal="fade">
                               {{ range $dnuiJ16, $dnuiV16 := (index $dnuiP15 "images") }}
-                              <figure data-dnui-reveal="zoom">
+                              <figure>
                               <img src="{{ $dnuiV16 }}" alt="" loading="lazy" decoding="async" />
                               </figure>
                               {{ end }}
@@ -116,7 +116,7 @@
   document.addEventListener('dnui:viewshow', check);
 })();</script>
         
-        <script src="/dnui/effects.js?v=1.0.358"></script>
-        <script src="/dnui/lite-video.js?v=1.0.358"></script>
-        <script src="/dnui/video-links.js?v=1.0.358"></script>
-        <script src="/dnui/galleries.js?v=1.0.358"></script>
+        <script src="/dnui/effects.js?v=1.0.377"></script>
+        <script src="/dnui/lite-video.js?v=1.0.377"></script>
+        <script src="/dnui/video-links.js?v=1.0.377"></script>
+        <script src="/dnui/galleries.js?v=1.0.377"></script>

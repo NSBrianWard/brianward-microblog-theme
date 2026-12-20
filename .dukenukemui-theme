@@ -25,6 +25,7 @@ layouts/list.archivehtml.html
 layouts/list.archivejson.json
 layouts/list.photoshtml.html
 layouts/page/single.html
+layouts/partials/dnui/date-pages.html
 layouts/partials/dnui/footer.html
 layouts/partials/dnui/head.html
 layouts/partials/dnui/header.html

@@ -184,7 +184,7 @@
 
   // Full screen, like Keynote's Play.
   function openViewer(g, start, playing, list) {
-    var items = list || photos(g);
+    var items = list || everything(g);
     if (!items.length) return;
     var viewer = document.createElement('div');
     viewer.className = 'dnui-viewer';
@@ -334,7 +334,8 @@
       if (!link) return;
       e.preventDefault();
       var wasMarked = marked;
-      function follow() { link.click(); }
+      // (Not in the page yet, one further on than it has come: in, then.)
+      function follow() { if (!link.isConnected) more(g, p.index + 1 - photos(g).length); link.click(); }
       if (wasMarked) {
         window.addEventListener('popstate', function once() { window.removeEventListener('popstate', once); setTimeout(follow, 0); });
         shut();
@@ -722,6 +723,7 @@
     else if (layout === 'carousel') carousel(g);
     else if (layout === 'flow') ui = flow(g).holder;
     else if (layout === 'justified') justify(g);
+    arrivals(g);
     if (g.hasAttribute('data-dnui-play')) {
       var play = button('dnui-gallery-play', 'Play the photos full screen', '▶ Play');
       play.onclick = function () { openViewer(g, 0, true); };
@@ -763,6 +765,102 @@
     openViewer(scope, n, false, list);
   });
 
+  // Photos coming in: those in a grid or rows, as they're reached.
+  var turn = 0;
+  function appear(tile) {
+    var im = imageOf(tile);
+    function show() {
+      if (!im.classList.contains('dnui-unseen')) return;
+      // (Those that come together follow one another, only just.)
+      var now = Date.now(), wait = Math.max(0, Math.min(turn - now, 240));
+      turn = Math.max(turn, now) + 40;
+      im.style.animationDelay = wait ? wait + 'ms' : '';
+      im.classList.remove('dnui-unseen');
+      im.classList.add('dnui-appearing');
+      setTimeout(function () { im.classList.remove('dnui-appearing'); im.style.animationDelay = ''; tile.classList.remove('dnui-tile-waiting'); }, wait + 800);
+    }
+    function there() { return im.complete && im.naturalWidth > 0; }
+    (function go() {
+      if (!there()) {
+        im.addEventListener('load', go, { once: true });
+        im.addEventListener('error', show, { once: true });
+        return;
+      }
+      // (Not decoded after all: a sharper copy took its place meanwhile.)
+      (im.decode ? im.decode() : Promise.resolve()).then(show, function () { if (there()) show(); else go(); });
+    })();
+  }
+  function arrivals(g) {
+    if (!window.IntersectionObserver || !/^(grid|justified)$/.test(g.getAttribute('data-dnui-gallery'))) return;
+    if (!g.dnuiSeen) {
+      g.dnuiSeen = new IntersectionObserver(function (list, seen) {
+        list.forEach(function (e) { if (e.isIntersecting) { seen.unobserve(e.target); appear(e.target); } });
+      }, { rootMargin: '0px 0px 6% 0px' });
+      // Read ahead of the scroll, and the sharper copies where they're
+      // needed; the last of them near, more.
+      g.dnuiNear = new IntersectionObserver(function (list) {
+        list.forEach(function (e) {
+          var tile = e.target, im = imageOf(tile);
+          tile.dnuiClose = e.isIntersecting;
+          if (!e.isIntersecting || !im) return;
+          if (im.loading === 'lazy' && !im.complete) im.loading = 'eager';
+          if (!g.dnuiMorph && g.getAttribute('data-dnui-gallery') === 'justified') sharpen(tile);
+          if (tile === g.dnuiLast) more(g);
+        });
+      }, { rootMargin: '150% 0px 150% 0px' });
+    }
+    var all = photos(g);
+    g.dnuiLast = all[all.length - 1];
+    all.forEach(function (tile) {
+      var im = imageOf(tile);
+      if (tile.dnuiTile || !im) return;
+      tile.dnuiTile = true;
+      // (One that's there already is simply there.)
+      if (!(im.complete && im.naturalWidth)) { im.classList.add('dnui-unseen'); tile.classList.add('dnui-tile-waiting'); g.dnuiSeen.observe(tile); }
+      g.dnuiNear.observe(tile);
+    });
+  }
+
+  // The photos still to come.
+  function rest(g) {
+    var t = Array.prototype.filter.call(g.children, function (c) { return c.tagName === 'TEMPLATE' && c.hasAttribute('data-dnui-more'); })[0];
+    return t && t.content ? t : null;
+  }
+  function everything(g) { var t = rest(g); return photos(g).concat(t ? photos(t.content) : []); }
+  // Some more of them (`count`: that many, at once). In rows their shapes
+  // are found first, so the rows they make are the ones that stay.
+  function more(g, count) {
+    var t = rest(g);
+    if (!t || (g.dnuiAdding && !count)) return;
+    var list = photos(t.content), some = list.slice(0, count || 40), ready = false;
+    g.dnuiAdding = true;
+    function put() {
+      if (ready) return;
+      ready = true;
+      g.dnuiAdding = false;
+      if (g.dnuiMorph) { g.dnuiMorph.after.push(function () { more(g, count); }); return; }
+      some.forEach(function (tile) { if (tile.parentNode === t.content) g.insertBefore(tile, t); });
+      if (!photos(t.content).length) t.remove();
+      if (g.dnuiShape && g.getAttribute('data-dnui-gallery') === 'justified') g.dnuiShape();
+      arrivals(g);
+      try { history.replaceState(Object.assign({}, history.state, { dnuiPhotos: photos(g).length }), ''); } catch (_) {}
+      if (g.getAttribute('data-dnui-gallery') === 'justified') unshaped(list.slice(some.length, some.length + 40), null);
+    }
+    var left = count || g.getAttribute('data-dnui-gallery') !== 'justified' ? 0 : unshaped(some, function () { if (!--left) put(); });
+    if (!left) put(); else setTimeout(put, 1500);
+  }
+  // Asks for the shapes of photos that aren't in the page yet; how many.
+  function unshaped(list, found) {
+    var ask = list.map(imageOf).filter(function (im) { return im && service.test(im.getAttribute('src') || '') && !shapeOf(im); });
+    if (ask.length) probe(ask, found, true);
+    return ask.length;
+  }
+  // Back (or reloaded): as many as there were, so many at a time as they
+  // came, for the same rows.
+  function restore(g) {
+    var n = (history.state || {}).dnuiPhotos, have = n && rest(g) ? photos(g).length : 0;
+    for (; have && have < n && rest(g); have = photos(g).length) more(g, Math.min(40, n - have));
+  }
   // Justified rows: each photo's shape, as --dnui-shape on it.
   var shapes = {}, service = /^(https:\/\/(?:cdn\.)?micro\.blog\/photos\/)(\d+)(x?\/)/;
   function shapeOf(im) {
@@ -776,17 +874,18 @@
   // Once the page has loaded, a few at a time, and not waited for long: the
   // service makes a copy when it's first asked for, and now and then stalls.
   var asking = [], busy = 0;
-  function probe(list, found) {
+  // (`ahead`: of photos not in the page yet, about to be.)
+  function probe(list, found, ahead) {
     list.forEach(function (im) {
       var src = im.getAttribute('src') || '';
-      if (service.test(src) && !shapeOf(im)) asking.push({ im: im, src: src, found: found });
+      if (service.test(src) && !shapeOf(im)) asking.push({ im: im, src: src, found: found, ahead: ahead });
     });
     if (document.readyState === 'complete') ask(); else window.addEventListener('load', ask, { once: true });
   }
   function ask() {
     while (busy < 8 && asking.length) (function (one) {
       // (Its page gone, or known by now: the photo itself came first.)
-      if (!one.im.isConnected || shapes[one.src]) { if (one.found) one.found(); return; }
+      if ((!one.im.isConnected && !one.ahead) || shapes[one.src]) { if (one.found) one.found(); return; }
       var small = new Image(), late = setTimeout(done, 6000);
       busy++;
       function done() {
@@ -811,7 +910,7 @@
     function put() {
       due = 0;
       if (!g.isConnected) return [];
-      var items = photos(g), unknown = [], first = -1, held = null, was = 0;
+      var items = photos(g), unknown = [], first = -1, held = null, was = 0, had = g.dnuiRows ? g.dnuiLaid : 0;
       var now = items.map(function (item, i) {
         var im = imageOf(item), r = im ? shapeOf(im) : 0;
         if (im && !r) unknown.push(im);
@@ -820,22 +919,25 @@
         if (first < 0 && r !== item.style.getPropertyValue('--dnui-shape')) first = i;
         return r;
       });
+      if (had < items.length && (first < 0 || first > had)) first = had;
       if (first < 0 && g.dnuiRows) return unknown;
+      g.dnuiLaid = items.length;
       // (The photo at the top of the window stays there as those above it
       // take their shapes. Not as the view is first laid out: whoever opens
       // the page, or comes back to it, says where it's scrolled to.)
-      if (scrollY > 0 && g.dnuiRows) held = items.filter(function (i) { was = i.getBoundingClientRect().top; return was >= 0; })[0];
+      if (scrollY > 0 && g.dnuiRows) items.some(function (i) { was = i.getBoundingClientRect().top; if (was >= 0) held = i; return !!held; });
       now.forEach(function (r, i) { if (r) items[i].style.setProperty('--dnui-shape', r); });
       rows(g, items, first);
       if (held) {
         var moved = held.getBoundingClientRect().top - was;
         if (Math.abs(moved) > 1) scrollBy({ top: moved, left: 0, behavior: 'instant' });
       }
-      sharpen(g, items);
+      sharper(g, items);
       return unknown;
     }
     // (Several together, not a shuffle for each.)
     function soon() { if (!due) due = setTimeout(put, 350); }
+    g.dnuiShape = function () { var still = put(); if (still.length) probe(still, soon); };
     g.dnuiRows = null;
     var unknown = put();
     if (unknown.length) {
@@ -853,7 +955,7 @@
         wide = g.clientWidth;
         requestAnimationFrame(function () { rows(g, photos(g)); });
         clearTimeout(still);
-        still = setTimeout(function () { if (g.isConnected && g.getAttribute('data-dnui-gallery') === 'justified') sharpen(g, photos(g)); }, 200);
+        still = setTimeout(function () { if (g.isConnected && g.getAttribute('data-dnui-gallery') === 'justified') sharper(g, photos(g)); }, 200);
       })).observe(g);
     }
   }
@@ -862,6 +964,7 @@
   // then its width (a hair under, for the rest to grow into), so they scale
   // with the window between one set of breaks and the next. (`from`: the
   // first photo whose shape is new; the rows before its own stay.)
+  var lastRows = null;
   function rows(g, items, from) {
     var css = getComputedStyle(g), across = parseFloat(css.getPropertyValue('--dnui-columns')) || 3, gap = parseFloat(css.columnGap) || 0;
     var wide = g.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight), tall = (wide - (across - 1) * gap) / across / 1.5;
@@ -869,6 +972,20 @@
     if (!(tall > 0) || !n) return;
     function height(sum, count) { return (wide - (count - 1) * gap) / sum; }
     var starts = from > 0 && g.dnuiRows ? g.dnuiRows.filter(function (k) { return k <= from; }) : [], start = starts.length ? starts.pop() : 0;
+    // (Come back to, it has the rows it had when it was left, which it may
+    // have settled on before every shape was known: so the same photos are
+    // in the window.)
+    var kept = !g.dnuiRows && lastRows && lastRows.page === location.pathname && lastRows.wide === wide ? lastRows : g.dnuiKept;
+    g.dnuiKept = kept && kept.wide === wide && n < kept.count ? kept : null;
+    if (kept && kept.wide === wide && n <= kept.count) {
+      starts = []; start = n;
+      for (var f = 0; f < kept.starts.length && kept.starts[f] < n; f++) {
+        var first = kept.starts[f], end = Math.min(n, f + 1 < kept.starts.length ? kept.starts[f + 1] : kept.count), all = 0;
+        for (var o = first; o < end; o++) all += r[o];
+        starts.push(first);
+        put(first, end, all, height(all, end - first));
+      }
+    }
     // best[i]: the photos from i on, and the first of the row after theirs.
     var best = [];
     best[n] = { cost: 0 };
@@ -885,29 +1002,103 @@
     }
     for (var at = start; at < n;) {
       starts.push(at);
-      var row = best[at], count = row.next - at, part = row.next === n && Math.log(row.height / tall) > .25;
-      for (var k = at; k < row.next; k++) {
+      put(at, best[at].next, best[at].sum, best[at].height);
+      at = best[at].next;
+    }
+    function put(first, end, sum, h) {
+      var count = end - first, part = end === n && Math.log(h / tall) > .25;
+      for (var k = first; k < end; k++) {
         var st = items[k].style;
-        st.setProperty('--dnui-basis', part ? (tall * r[k] / wide * 100).toFixed(3) + '%' : 'calc((100% - ' + (count - 1) * gap + 'px)*' + (r[k] / row.sum * .998).toFixed(5) + ')');
+        st.setProperty('--dnui-basis', part ? (tall * r[k] / wide * 100).toFixed(3) + '%' : 'calc((100% - ' + (count - 1) * gap + 'px)*' + (r[k] / sum * .998).toFixed(5) + ')');
         if (part) st.setProperty('--dnui-grow', '0'); else st.removeProperty('--dnui-grow');
       }
-      at = row.next;
     }
     g.dnuiRows = starts;
+    if (!g.dnuiKept) lastRows = { page: location.pathname, wide: wide, starts: starts.slice(), count: n };
   }
-  // A tile wider than its copy is sharp for has a larger one (read as it
-  // comes near, as the page's own are). 800 pixels and no more: at 1,000
-  // a few hundred of them take half as much memory again in Safari, for
-  // sharpness that's hard to see at this size.
-  function sharpen(g, items) {
+  // A tile wider than its copy is sharp for has a larger one: in the
+  // first place if it hasn't been read yet; otherwise, once the tile is
+  // near, read and decoded apart and then put in, so nothing blinks. 800
+  // pixels and no more: at 1,000 a few hundred of them take half as much
+  // memory again in Safari, for sharpness that's hard to see at this size.
+  function sharpen(tile) {
     if (navigator.connection && navigator.connection.saveData) return;
-    items.map(function (item) { var im = imageOf(item); return im && { im: im, need: im.clientWidth * (window.devicePixelRatio || 1) }; }).forEach(function (t) {
-      var m = t && service.exec(t.im.getAttribute('src') || '');
-      if (!m || t.need <= +m[2] * 1.1 || +m[2] >= 800) return;
-      var src = t.im.getAttribute('src'), large = src.replace(service, '$1800$3');
-      shapes[large] = shapes[src] || 0;
-      t.im.src = large;
+    var im = imageOf(tile), src = im && im.getAttribute('src') || '', m = service.exec(src);
+    if (!m || +m[2] >= 800 || im.clientWidth * (window.devicePixelRatio || 1) <= +m[2] * 1.1) return;
+    var large = src.replace(service, '$1800$3');
+    shapes[large] = shapes[src] || 0;
+    if (!im.complete || !im.naturalWidth) { im.src = large; return; }
+    if (!tile.dnuiClose || im.dnuiLarger === large) return;
+    im.dnuiLarger = large;
+    var big = new Image();
+    big.src = large;
+    (big.decode ? big.decode() : new Promise(function (done, not) { big.onload = done; big.onerror = not; })).then(function () {
+      if (im.isConnected && im.getAttribute('src') === src) { im.src = large; setTimeout(function () { big = null; }, 1000); }
+    }, function () { im.dnuiLarger = null; });
+  }
+  function sharper(g, items) { if (!g.dnuiMorph) items.forEach(sharpen); }
+
+  // From a grid to rows and back, the photos themselves going from one
+  // place to the other: each opens out from its square to its whole shape
+  // as it moves, undistorted (scaled evenly and uncovered, not stretched).
+  // It's played in the rows' layout both ways, so a choice made again
+  // midway turns it round where it is.
+  function morph(g, layout) {
+    var from = g.getAttribute('data-dnui-gallery'), long = 620;
+    if (g.dnuiMorph) { if (g.dnuiMorph.to !== layout) g.dnuiMorph.turn(); return true; }
+    if (reduce || !g.animate || !g.isConnected || [from, layout].sort().join() !== 'grid,justified') return false;
+    var items = photos(g);
+    if (!items.length) return false;
+    function measure() {
+      return { at: items.map(function (i) { return i.getBoundingClientRect(); }), round: parseFloat(getComputedStyle(items[0]).borderTopLeftRadius) || 0 };
+    }
+    var square, whole;
+    if (layout === 'justified') {
+      square = measure();
+      g.setAttribute('data-dnui-gallery', layout);
+      justify(g);
+      whole = measure();
+    } else {
+      whole = measure();
+      g.setAttribute('data-dnui-gallery', layout);
+      square = measure();
+      g.setAttribute('data-dnui-gallery', from);
+    }
+    var over = innerHeight * 1.2, under = -innerHeight * .2, moves = [];
+    items.forEach(function (item, i) {
+      var a = square.at[i], b = whole.at[i];
+      if (!(a.width && b.width) || !((a.bottom > under && a.top < over) || (b.bottom > under && b.top < over))) return;
+      var s = Math.max(a.width / b.width, a.height / b.height), x = Math.max(0, (b.width - a.width / s) / 2), y = Math.max(0, (b.height - a.height / s) / 2);
+      var dx = a.left + a.width / 2 - b.left - b.width / 2, dy = a.top + a.height / 2 - b.top - b.height / 2;
+      moves.push(item.animate([
+        { transform: 'translate(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px) scale(' + s.toFixed(5) + ')',
+          clipPath: 'inset(' + y.toFixed(2) + 'px ' + x.toFixed(2) + 'px round ' + (square.round / s).toFixed(2) + 'px)' },
+        { transform: 'translate(0px,0px) scale(1)', clipPath: 'inset(0px 0px round ' + whole.round + 'px)' }
+      ], { duration: long, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' }));
+      // (One that goes to another row passes under the rest, dissolving on
+      // the way, not across them.)
+      if (Math.abs(dx) > g.clientWidth * .4) moves.push(item.animate([{ opacity: 1 }, { opacity: .15, offset: .5 }, { opacity: 1 }], { duration: long, easing: 'ease-in-out', fill: 'both' }));
+      else item.style.zIndex = 1;
     });
+    var m = g.dnuiMorph = { to: layout, after: [], turn: function () {
+      m.to = m.to === 'grid' ? 'justified' : 'grid';
+      moves.forEach(function (a) { a.reverse(); });
+    } };
+    if (layout === 'grid') moves.forEach(function (a) { a.currentTime = long; a.playbackRate = -1; });
+    g.classList.add('dnui-morphing');
+    function end() {
+      if (g.dnuiMorph !== m) return;
+      g.dnuiMorph = null;
+      g.setAttribute('data-dnui-gallery', m.to);
+      moves.forEach(function (a) { a.cancel(); });
+      items.forEach(function (i) { i.style.zIndex = ''; });
+      g.classList.remove('dnui-morphing');
+      if (m.to === 'justified') sharper(g, photos(g));
+      m.after.forEach(function (f) { f(); });
+    }
+    Promise.all(moves.map(function (a) { return a.finished; })).then(end, end);
+    setTimeout(end, long * 2 + 600);
+    return true;
   }
 
   // The choice of view.
@@ -926,17 +1117,14 @@
     if (picked) to = picked;
     each(buttons, function (b) { b.setAttribute('aria-pressed', b === to ? 'true' : 'false'); });
     var layout = to.getAttribute('data-dnui-gallery-view');
+    if ((gently || g.dnuiMorph) && morph(g, layout)) return;
     if (g.getAttribute('data-dnui-gallery') === layout) return;
     g.setAttribute('data-dnui-gallery', layout);
     justify(g);
-    // The photos in the window come in gently in their new places (those
-    // only: the whole gallery is many screens tall).
-    if (gently && !reduce && g.animate) photos(g).forEach(function (item) {
-      var b = item.getBoundingClientRect();
-      if (b.bottom > 0 && b.top < innerHeight) item.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
-    });
   }
-  function showViews(gently) { each(document.querySelectorAll('[data-dnui-gallery-views]'), function (c) { showView(c, gently === true); });
+  function showViews(gently) {
+    each(document.querySelectorAll('[data-dnui-gallery-views]'), function (c) { showView(c, gently === true); });
+    each(document.querySelectorAll('[data-dnui-gallery]'), function (g) { restore(g); arrivals(g); });
     document.documentElement.classList.remove('dnui-view-asked');
   }
   document.addEventListener('click', function (e) {
@@ -945,9 +1133,10 @@
     var control = b.closest('[data-dnui-gallery-views]'), at = new URL(location.href);
     at.hash = '';
     if (b === control.querySelector('[data-dnui-gallery-view]')) at.searchParams.delete('view'); else at.searchParams.set('view', viewName(b));
+    // (First, while it's still where it was: the address is followed too.)
+    showView(control, true, b);
     if (window.__dnuiListAt) window.__dnuiListAt(at.href);
     else try { history.replaceState(history.state, '', at.href); } catch (_) {}
-    showView(control, true, b);
   });
   // (Over the choice, about to choose: the shapes not known yet.)
   document.addEventListener('pointerover', function (e) {

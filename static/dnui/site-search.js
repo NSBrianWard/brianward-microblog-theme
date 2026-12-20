@@ -3,10 +3,10 @@
   window.__dnuiSiteSearch = true;
   var me = document.currentScript, base = me && me.src ? me.src : null;
   var SEL = '[data-dnui-site-search]', LIMIT = 50;
-  var items = null, cats = [], loading = null, dlg, input, list, status, chips, filters, active = -1, shown = [], before = null, followed = false, held = 0, pinned = null;
+  var items = null, cats = [], years = [], archive = '', loading = null, dlg, input, list, status, chips, filters, active = -1, shown = [], before = null, followed = false, held = 0, pinned = null;
   // What's found, by kind: a post (no title, as on a microblog), an
-  // article (a post with a title), a page, a category.
-  var KINDS = [['post', 'Posts', 'Post'], ['article', 'Articles', 'Article'], ['page', 'Pages', 'Page'], ['category', 'Categories', 'Category']];
+  // article (a post with a title), a page, a category, a year of posts.
+  var KINDS = [['post', 'Posts', 'Post'], ['article', 'Articles', 'Article'], ['page', 'Pages', 'Page'], ['category', 'Categories', 'Category'], ['year', 'Years', 'Year']];
   // A section of a page is a kind of its own, named by the page: the
   // sections of Projects are projects (before pages, in the page's order).
   function grouped(o) {
@@ -14,7 +14,7 @@
     var k = 'in-' + fold(o.group).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (!named(k)) {
       var one = /[^s]s$/i.test(o.group) ? o.group.slice(0, -1) : o.group;
-      KINDS.splice(KINDS.length - 2, 0, [k, o.group, one]);
+      KINDS.splice(KINDS.length - 3, 0, [k, o.group, one]);
     }
     o.kind = k; o.n = o.n || 0;
     return o;
@@ -55,6 +55,8 @@
         if (!pair) return;
         var mu = pair[0], f = pair[1];
         (f._dnui_categories || []).forEach(function (c) { var o = { kind: 'category', title: c.name, url: c.url, count: c.count }; add(o, mu); if (o.t) cats.push(o); });
+        (f._dnui_years || []).forEach(function (y) { var o = { kind: 'year', title: String(y.name), url: y.url, count: y.count }; add(o, mu); if (o.t) years.push(o); });
+        if (f._dnui_archive) archive = new URL(f._dnui_archive, mu).href;
         (f._dnui_pages || []).forEach(function (p, i) { add(grouped({ kind: 'page', title: p.title, url: p.url, text: p.text, group: p.group, n: i }), mu); });
         (f.items || []).forEach(function (i) {
           add({ kind: i.title ? 'article' : 'post', title: i.title || '', url: i.url || i.id, text: i.content_text || '', date: i.date_published, tags: i.tags, image: i.image }, mu);
@@ -83,7 +85,7 @@
         if (!s) return;
         score += s;
       }
-      if (o.kind === 'page' || o.kind === 'category' || isGroup(o.kind)) score += 3;
+      if (o.kind === 'page' || o.kind === 'category' || o.kind === 'year' || isGroup(o.kind)) score += 3;
       hits.push([score, o]);
     });
     hits.sort(function (a, b) { return b[0] - a[0] || String(b[1].date || '').localeCompare(String(a[1].date || '')); });
@@ -132,6 +134,7 @@
     var of = items.filter(function (o) { return o.kind === k; });
     return k === 'post' || k === 'article'
       ? of.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); })
+      : k === 'year' ? of.sort(function (a, b) { return b.title.localeCompare(a.title); })
       : isGroup(k) ? of.sort(function (a, b) { return a.n - b.n; })
       : of.sort(function (a, b) { return a.title.localeCompare(b.title); });
   }
@@ -141,6 +144,7 @@
     article: '<path d="M7 3.5h7l4.5 4.5v11A1.5 1.5 0 0 1 17 20.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5Z"/><path d="M13.5 3.5V8.5h5M8.5 12.5h7M8.5 16h5"/>',
     page: '<path d="M7 3.5h10A1.5 1.5 0 0 1 18.5 5v14a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5Z"/><path d="M8.5 8h7M8.5 11.5h7M8.5 15h4"/>',
     category: '<path d="M4 4.5h7.2l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-4.6 4.6a1.5 1.5 0 0 1-2.1 0L4.5 11.2V4.5Z"/><circle cx="8.3" cy="8.3" r="1.3"/>',
+    year: '<path d="M5 5.5h14A1.5 1.5 0 0 1 20.5 7v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V7A1.5 1.5 0 0 1 5 5.5ZM3.5 10h17M8 3.5v4M16 3.5v4"/>',
     group: '<path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.2l2 2H19a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5Z"/>'
   };
   function glyph(kind) {
@@ -163,7 +167,7 @@
       img.addEventListener('error', function () { if (img.parentNode) img.parentNode.replaceChild(glyph(o.kind), img); });
       a.appendChild(img);
     } else a.appendChild(glyph(o.kind));
-    var about = o.kind === 'category' ? (o.count ? o.count + (o.count === 1 ? ' post' : ' posts') : '')
+    var about = o.kind === 'category' || o.kind === 'year' ? (o.count ? o.count + (o.count === 1 ? ' post' : ' posts') : '')
       : o.kind === 'page' || isGroup(o.kind) ? '' : [when(o.date)].concat(o.tags || []).filter(Boolean).join(' · ');
     var kind = [filter === 'all' ? '' : named(o.kind, true), about].filter(Boolean).join(' · ');
     main.appendChild(el('span', 'dnui-search-kind', kind || named(o.kind, true) || '\u00a0'));
@@ -231,8 +235,25 @@
     if (!r.terms.length) {
       input.setAttribute('aria-expanded', filter === 'all' ? 'false' : 'true');
       if (filter === 'all') {
-        status.textContent = cats.length ? 'Categories' : '';
-        cats.slice().sort(function (a, b) { return a.title.localeCompare(b.title); }).forEach(function (c) { chips.appendChild(el('a', '', c.title)).href = c.url; });
+        // Places to look through: the years (and everything, in the
+        // archive), then the categories.
+        status.textContent = '';
+        function section(title, of) {
+          chips.appendChild(el('p', 'dnui-search-status', title));
+          var line = chips.appendChild(el('p', 'dnui-search-chips'));
+          of.forEach(function (c) { line.appendChild(el('a', '', c.title)).href = c.url; });
+          return line;
+        }
+        if (years.length || archive) {
+          var dated = section(years.length ? 'Years' : 'Everything', years.slice().sort(function (a, b) { return b.title.localeCompare(a.title); }));
+          if (archive) {
+            var a = dated.appendChild(el('a', 'dnui-search-archive'));
+            a.href = archive;
+            a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4ZM5.5 9v9.5A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/></svg>';
+            a.appendChild(document.createTextNode('Open the Archive'));
+          }
+        }
+        if (cats.length) section('Categories', cats.slice().sort(function (a, b) { return a.title.localeCompare(b.title); }));
         return;
       }
       // (How many there are is on its button already.)
@@ -290,7 +311,7 @@
     filters = el('div', 'dnui-search-filters'); filters.setAttribute('role', 'group'); filters.setAttribute('aria-label', 'Show'); filters.hidden = true;
     status = el('p', 'dnui-search-status'); status.setAttribute('aria-live', 'polite');
     list = el('ul', 'dnui-search-results'); list.id = 'dnui-search-results'; list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Results');
-    chips = el('p', 'dnui-search-chips');
+    chips = el('div', 'dnui-search-browse');
     body.appendChild(status); body.appendChild(list); body.appendChild(chips);
     dlg.appendChild(field); dlg.appendChild(filters); dlg.appendChild(body);
     input.addEventListener('input', render);
@@ -388,6 +409,13 @@
     e.preventDefault();
     open(b);
   });
+  // For a page that wasn't found (LostPage): the index, and the panel with
+  // words in it.
+  window.__dnuiSearch = {
+    load: function () { return load(document.querySelector(SEL)); },
+    finds: function (words) { return find(words).hits.length; },
+    open: function (words) { open(document.querySelector(SEL)); if (words && input) { input.value = words; if (items) render(); } }
+  };
   // Read ahead, so results come at the first key.
   function warm(e) { var b = e.target.closest && e.target.closest(SEL); if (b && !items) load(b).catch(function () {}); }
   document.addEventListener('pointerover', warm);

@@ -1266,6 +1266,24 @@
   // (Let go of at once when the page is sent somewhere else: Back to the
   // top of it, say.)
   var dropHold = function () {};
+  // A date's place in a list of posts (`/archive/#2026-11` and
+  // `#2026-11-07`, which `/2026/11/` and `/2026/11/07/` go to): the
+  // month's heading, or the first of the day's posts, with all of them
+  // marked for a moment. A day with none: its month.
+  function dated(hash) {
+    var d = /^#(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(hash || ''), found = [];
+    if (!d) return null;
+    if (d[3]) each(main.querySelectorAll('a[href*="/' + d[1] + '/' + d[2] + '/' + d[3] + '/"]'), function (a) {
+      var row = a.closest('li, article, p') || a;
+      if (found.indexOf(row) < 0) found.push(row);
+    });
+    if (!found.length) { var month = document.getElementById(d[1] + '-' + d[2]); if (month) found.push(month); }
+    found.forEach(function (el) {
+      el.classList.add('dnui-dated');
+      setTimeout(function () { el.classList.remove('dnui-dated'); }, 4000);
+    });
+    return found[0] || null;
+  }
   function holdAt(el) {
     steer();
     dropHold();
@@ -1474,7 +1492,7 @@
         applyBody(doc);
         markCurrent();
         var id = url.hash ? decodeURIComponent(url.hash.slice(1)) : '';
-        var spot = id ? document.getElementById(id) : null;
+        var spot = id ? dated(url.hash) || document.getElementById(id) : null;
         // (Not on a later page of the list: there's nothing above it.)
         var opens = root.classList.contains('dnui-later-page') ? '' : places(fresh)[path(url)];
         if (!spot && !y && opens) spot = document.getElementById(opens);
@@ -1609,7 +1627,208 @@
       });
     });
   }
-
+  var shell = null, lost = (function () {
+  var lostCSS = ".dnui-lost{--accent:var(--accent-500,#8b5cf6);position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;display:grid;place-items:center;min-height:max(36rem,calc(100vh - 7rem));padding:clamp(2.5rem,7vh,5rem) 1.25rem clamp(4rem,12vh,8rem);text-align:center;color:#f5f1ff;background:radial-gradient(90% 70% at 50% 108%,color-mix(in oklab,var(--accent) 46%,transparent),transparent),radial-gradient(60% 50% at 12% 0%,#3b1f6b88,transparent),linear-gradient(#0d0822,#1b1140);font-family:system-ui,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;}.dnui-lost-sky,.dnui-lost-sky i{position:absolute;inset:0;z-index:-1;pointer-events:none;}.dnui-lost-sky i{-webkit-mask:radial-gradient(21rem 17rem at 50% 56%,transparent 70%,#000);mask:radial-gradient(21rem 17rem at 50% 56%,transparent 70%,#000);}.dnui-lost-sky i:nth-child(1){background:radial-gradient(circle at 12% 18%,rgb(255 255 255\/0.9) 1.1px,transparent 1.9000000000000001px),radial-gradient(circle at 38% 62%,rgb(255 255 255\/0.7) 0.8px,transparent 1.6px),radial-gradient(circle at 71% 24%,rgb(255 255 255\/0.8) 1.0px,transparent 1.8px),radial-gradient(circle at 88% 78%,rgb(255 255 255\/0.7) 0.8px,transparent 1.6px),radial-gradient(circle at 54% 91%,rgb(255 255 255\/0.8) 1.1px,transparent 1.9000000000000001px) 0 0\/310px 290px;opacity:.75;}.dnui-lost-sky i:nth-child(2){background:radial-gradient(circle at 22% 34%,rgb(255 255 255\/1.0) 1.5px,transparent 2.3px),radial-gradient(circle at 67% 71%,rgb(255 255 255\/0.9) 1.3px,transparent 2.1px),radial-gradient(circle at 83% 12%,rgb(255 255 255\/0.9) 1.0px,transparent 1.8px) 0 0\/470px 430px;animation:dnui-lost-twinkle 4.6s ease-in-out infinite alternate;}.dnui-lost-sky i:nth-child(3){background:radial-gradient(circle at 44% 22%,rgb(255 255 255\/1.0) 1.8px,transparent 2.6px),radial-gradient(circle at 9% 81%,rgb(255 255 255\/1.0) 1.4px,transparent 2.2px),radial-gradient(circle at 78% 52%,rgb(255 255 255\/0.9) 1.2px,transparent 2.0px) 0 0\/610px 560px;animation:dnui-lost-twinkle 6.4s ease-in-out -3s infinite alternate;}.dnui-lost-sky b{position:absolute;top:14%;left:72%;width:150px;height:2px;border-radius:2px;background:linear-gradient(90deg,#fff,transparent);opacity:0;rotate:-24deg;animation:dnui-lost-comet 13s ease-in 2.5s infinite;}.dnui-lost-planet{position:absolute;right:max(4vw,calc(50% - 33rem));top:11%;width:clamp(92px,15vw,190px);animation:dnui-lost-drift 17s ease-in-out infinite alternate;}.dnui-lost-words{display:grid;justify-items:center;width:100%;max-width:40rem;}.dnui-lost .dnui-lost-code{display:flex;align-items:center;justify-content:center;gap:.04em;margin:0 0 .08em;font-family:ui-rounded,\"SF Pro Rounded\",\"Nunito\",system-ui,sans-serif;font-size:clamp(7.5rem,27vw,14rem);font-weight:800;line-height:1;letter-spacing:0;}.dnui-lost-code span{background:linear-gradient(#fff 12%,#cdbcff 60%,color-mix(in oklab,var(--accent) 70%,#fff) 95%);-webkit-background-clip:text;background-clip:text;color:transparent;}.dnui-lost-code span:empty{display:none;}.dnui-lost-cat{width:.94em;height:.94em;overflow:visible;filter:drop-shadow(0 .06em .12em rgb(0 0 0\/.45));animation:dnui-lost-float 6.5s ease-in-out infinite alternate;transition:scale .5s cubic-bezier(.3,1.6,.5,1);}.dnui-lost-cat:hover{scale:1.06;}.dnui-lost-cat:active{scale:.95;}.dnui-lost-eyes{transform-origin:120px 133px;animation:dnui-lost-blink 5.6s infinite;}.dnui-lost-look{transform:translate(var(--dnui-look-x,0px),var(--dnui-look-y,0px));transition:transform .25s ease-out;}.dnui-lost-paw{transform-origin:196px 214px;transition:transform .5s cubic-bezier(.3,1.6,.5,1);}.dnui-lost-cat:hover .dnui-lost-paw{transform:translateY(-10px) rotate(-14deg);}.dnui-lost-light{animation:dnui-lost-light 2.8s ease-in-out infinite;}.dnui-lost .dnui-lost-title{margin:.2rem 0 .6rem;padding:0;border:0;background:none;color:inherit;font-family:inherit;font-style:normal;font-weight:700;font-size:clamp(1.6rem,5vw,2.4rem);line-height:1.15;letter-spacing:-.015em;text-transform:none;text-wrap:balance;}.dnui-lost .dnui-lost-lead{margin:0;max-width:30rem;font-size:1.0625rem;line-height:1.5;color:#d9d0f2;text-wrap:balance;}.dnui-lost .dnui-lost-path{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.4rem;margin:1.1rem 0 0;font:500 .9rem\/1.3 ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;color:#b9aede;max-width:100%;}.dnui-lost-path>*{padding:.3em .7em;border-radius:.6em;overflow-wrap:anywhere;}.dnui-lost .dnui-lost-path a{color:#f5f1ff;background:rgb(255 255 255\/.1);text-decoration:none;transition:background .25s;}.dnui-lost .dnui-lost-path a:is(:hover,:focus-visible){background:rgb(255 255 255\/.2);}.dnui-lost-path .dnui-lost-gap{padding:.22em .62em;color:#ffd9c2;border:1.5px dashed #ffb08aaa;}.dnui-lost .dnui-lost-ways{display:flex;flex-wrap:wrap;justify-content:center;gap:.7rem;margin:1.8rem 0 0;}.dnui-lost-ways :is(a,button){display:inline-block;box-sizing:border-box;margin:0;padding:.72em 1.3em;border-radius:999px;border:1px solid rgb(255 255 255\/.22);background:rgb(255 255 255\/.09);color:#f5f1ff!important;font:600 .95rem\/1.2 system-ui,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;text-decoration:none!important;cursor:pointer;transition:background .25s,border-color .25s,transform .25s;max-width:100%;overflow:hidden;text-overflow:ellipsis;}.dnui-lost-ways :is(a,button):is(:hover,:focus-visible){background:rgb(255 255 255\/.18);border-color:rgb(255 255 255\/.4);}.dnui-lost-ways :is(a,button):active{transform:scale(.97);}.dnui-lost-ways .dnui-lost-main{background:#f5f1ff;border-color:#f5f1ff;color:#1b1140!important;}.dnui-lost-ways .dnui-lost-main:is(:hover,:focus-visible){background:#fff;border-color:#fff;box-shadow:0 0 0 5px rgb(255 255 255\/.16);}.dnui-lost-ways :is(a,button):focus-visible,.dnui-lost-found a:focus-visible,.dnui-lost-path a:focus-visible{outline:2px solid #fff;outline-offset:3px;}.dnui-lost-found{width:100%;margin-top:2.2rem;text-align:left;animation:dnui-lost-come .6s ease-in-out both;}.dnui-lost .dnui-lost-found p{margin:0 0 .6rem;text-align:center;font-size:.9rem;color:#d9d0f2;}.dnui-lost-found a{display:block;margin:0 0 .5rem;padding:.8rem 1.1rem;border-radius:1rem;background:rgb(255 255 255\/.08);border:1px solid rgb(255 255 255\/.12);color:#f5f1ff!important;text-decoration:none!important;transition:background .25s,border-color .25s;}.dnui-lost-found a:is(:hover,:focus-visible){background:rgb(255 255 255\/.15);border-color:rgb(255 255 255\/.3);}.dnui-lost-found strong{display:block;font-size:1rem;font-weight:600;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.dnui-lost-found small{font-size:.82rem;color:#c7bce6;}@keyframes dnui-lost-twinkle{from{opacity:1}to{opacity:.3}}@keyframes dnui-lost-float{from{transform:translateY(3%) rotate(-5deg)}to{transform:translateY(-4%) rotate(5deg)}}@keyframes dnui-lost-drift{from{transform:translate(0,0) rotate(-3deg)}to{transform:translate(-22px,16px) rotate(4deg)}}@keyframes dnui-lost-blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.06)}}@keyframes dnui-lost-light{0%,60%,100%{opacity:.55}30%{opacity:1}}@keyframes dnui-lost-comet{0%{opacity:0;translate:0 0}1.5%{opacity:1}8%,100%{opacity:0;translate:-46vw 24vw}}@keyframes dnui-lost-come{from{opacity:0;transform:translateY(10px)}}@media (max-width:600px){.dnui-lost{padding-top:6.5rem;}.dnui-lost-planet{top:1.4rem;right:6%;}.dnui-lost-words{max-width:100%;}}@media (prefers-reduced-motion:reduce){.dnui-lost *{animation:none!important;transition:none!important;}}", lostScene = "<section class=\"dnui-lost\" data-dnui-lost=\"\">\n<div class=\"dnui-lost-sky\" aria-hidden=\"true\"><i><\/i><i><\/i><i><\/i><b><\/b><svg class=\"dnui-lost-planet\" viewBox=\"0 0 200 120\" aria-hidden=\"true\"><defs><linearGradient id=\"dnui-lost-world\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffc99a\"\/><stop offset=\".5\" stop-color=\"#e0779a\"\/><stop offset=\"1\" stop-color=\"#6b3a94\"\/><\/linearGradient><\/defs><path d=\"M30 78C6 92 4 104 24 102 60 98 150 58 176 34 192 18 182 14 160 22\" fill=\"none\" stroke=\"#f3d9ff\" stroke-opacity=\".5\" stroke-width=\"5\" stroke-linecap=\"round\"\/><circle cx=\"98\" cy=\"58\" r=\"38\" fill=\"url(#dnui-lost-world)\"\/><path d=\"M64 46q34 12 69 -2M61 66q40 12 73 -4\" stroke=\"#fff\" stroke-opacity=\".2\" stroke-width=\"5\" fill=\"none\" stroke-linecap=\"round\"\/><path d=\"M24 102C60 98 150 58 176 34\" fill=\"none\" stroke=\"#f3d9ff\" stroke-opacity=\".85\" stroke-width=\"5\" stroke-linecap=\"round\"\/><\/svg><\/div>\n<div class=\"dnui-lost-words\">\n<p class=\"dnui-lost-code\" aria-hidden=\"true\"><span><\/span><svg class=\"dnui-lost-cat\" viewBox=\"0 0 240 240\" aria-hidden=\"true\"><defs><radialGradient id=\"dnui-lost-glass\" cx=\".36\" cy=\".28\" r=\".95\"><stop offset=\"0\" stop-color=\"#5a4ba6\"\/><stop offset=\".55\" stop-color=\"#2a1f60\"\/><stop offset=\"1\" stop-color=\"#150f36\"\/><\/radialGradient><linearGradient id=\"dnui-lost-shell\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#fff\"\/><stop offset=\"1\" stop-color=\"#bdb2e4\"\/><\/linearGradient><clipPath id=\"dnui-lost-visor\"><circle cx=\"120\" cy=\"124\" r=\"80\"\/><\/clipPath><\/defs><path d=\"M180 48 200 22\" stroke=\"#cfc6ee\" stroke-width=\"6\" stroke-linecap=\"round\"\/><circle class=\"dnui-lost-light\" cx=\"203\" cy=\"18\" r=\"9\" fill=\"#ffb08a\"\/><rect x=\"6\" y=\"96\" width=\"30\" height=\"58\" rx=\"14\" fill=\"#9d92cd\"\/><rect x=\"204\" y=\"96\" width=\"30\" height=\"58\" rx=\"14\" fill=\"#9d92cd\"\/><circle cx=\"120\" cy=\"124\" r=\"102\" fill=\"url(#dnui-lost-shell)\"\/><circle cx=\"120\" cy=\"124\" r=\"87\" fill=\"#8a7ec0\"\/><circle cx=\"120\" cy=\"124\" r=\"80\" fill=\"url(#dnui-lost-glass)\"\/><g clip-path=\"url(#dnui-lost-visor)\"><g class=\"dnui-lost-kitty\"><path d=\"M44 226C58 188 84 178 120 178s62 10 76 48Z\" fill=\"#e8954a\"\/><path d=\"M68 104C62 84 64 66 71 60c9 1 22 12 30 22 12-4 26-4 38 0 8-10 21-21 30-22 7 6 9 24 3 44 10 14 13 28 9 43-7 25-32 41-61 41s-54-16-61-41c-4-15-1-29 9-43Z\" fill=\"#f6ab62\"\/><path d=\"M75 73c7 3 13 9 18 15l-17 12c-4-10-4-20-1-27ZM165 73c-7 3-13 9-18 15l17 12c4-10 4-20 1-27Z\" fill=\"#ffd3bd\"\/><path d=\"M120 84v17M106 88l3 11M134 88l-3 11M57 134l15 3M58 150l14-1M183 134l-15 3M182 150l-14-1\" stroke=\"#d07f38\" stroke-width=\"5.5\" stroke-linecap=\"round\" fill=\"none\"\/><ellipse cx=\"120\" cy=\"160\" rx=\"30\" ry=\"20\" fill=\"#fff0e2\"\/><g class=\"dnui-lost-eyes\"><ellipse cx=\"92\" cy=\"131\" rx=\"15\" ry=\"17\" fill=\"#fff\"\/><ellipse cx=\"148\" cy=\"131\" rx=\"15\" ry=\"17\" fill=\"#fff\"\/><g class=\"dnui-lost-look\"><ellipse cx=\"93\" cy=\"132\" rx=\"9\" ry=\"13\" fill=\"#1d1542\"\/><ellipse cx=\"147\" cy=\"132\" rx=\"9\" ry=\"13\" fill=\"#1d1542\"\/><circle cx=\"97\" cy=\"126\" r=\"3.6\" fill=\"#fff\"\/><circle cx=\"151\" cy=\"126\" r=\"3.6\" fill=\"#fff\"\/><\/g><\/g><path d=\"M113 150q7-4 14 0-2 8-7 9-5-1-7-9Z\" fill=\"#e4757d\"\/><path d=\"M120 159v4M120 163q-7 8-14 2M120 163q7 8 14 2\" stroke=\"#8f4f2c\" stroke-width=\"3.2\" stroke-linecap=\"round\" fill=\"none\"\/><\/g><g class=\"dnui-lost-paw\"><ellipse cx=\"178\" cy=\"178\" rx=\"17\" ry=\"18\" fill=\"#fff0e2\"\/><ellipse cx=\"178\" cy=\"183\" rx=\"7\" ry=\"5.5\" fill=\"#f2a0a0\"\/><circle cx=\"168\" cy=\"173\" r=\"3.2\" fill=\"#f2a0a0\"\/><circle cx=\"178\" cy=\"169\" r=\"3.2\" fill=\"#f2a0a0\"\/><circle cx=\"188\" cy=\"173\" r=\"3.2\" fill=\"#f2a0a0\"\/><\/g><\/g><path d=\"M58 100C68 74 88 58 112 54\" stroke=\"#fff\" stroke-opacity=\".55\" stroke-width=\"8\" stroke-linecap=\"round\" fill=\"none\"\/><circle cx=\"52\" cy=\"118\" r=\"4.5\" fill=\"#fff\" fill-opacity=\".55\"\/><\/svg><span><\/span><\/p>\n<h1 class=\"dnui-lost-title\"><\/h1>\n<p class=\"dnui-lost-lead\"><\/p>\n<p class=\"dnui-lost-ways\"><\/p>\n<\/div>\n<\/section>";
+  // A page that can't be shown (not found, the site failing, the network
+  // gone), shown in place of it, the site's header and footer staying.
+  // `code`: the server's answer; 0, none; -1, looked for, but the address
+  // isn't known.
+  function lose(url, code, push, y, back) {
+    from = null; fromLink = null;
+    // The theme's own 404, for its header and footer; with no network, the
+    // page the visit began at.
+    return (code > 0 && code < 500 ? get('/404.html').then(function (p) { return p.text; }, function () { return shell; }) : Promise.resolve(shell)).then(function (text) {
+      var doc = text ? new DOMParser().parseFromString(text, 'text/html') : null, next = doc && doc.querySelector('[data-dnui-main]');
+      if (!next) {
+        doc = document.implementation.createHTMLDocument('');
+        each(headStyles(document), function (s) { doc.head.appendChild(doc.importNode(s, true)); });
+        each(sharedIn(document), function (el) { doc.body.appendChild(doc.importNode(el, true)); });
+        next = doc.createElement('div');
+        next.setAttribute('data-dnui-main', main.getAttribute('data-dnui-main'));
+        var foot = null, after = false;
+        each(document.body.children, function (el) { if (el === main) after = true; else if (after && !foot && el.hasAttribute('data-dnui-shared')) foot = el.getAttribute('data-dnui-shared'); });
+        doc.body.insertBefore(next, foot ? doc.querySelector('[data-dnui-shared="' + foot + '"]') : null);
+      }
+      var style = doc.createElement('style');
+      style.textContent = lostCSS;
+      doc.head.appendChild(style);
+      next.innerHTML = lostScene;
+      var name = (document.querySelector('meta[property="og:site_name"]') || { content: '' }).content;
+      doc.title = (code === 404 || code === 410 ? 'Page Not Found' : code < 0 ? 'Lost Page' : code ? 'The Site Has a Problem' : 'Offline') + (name ? ' - ' + name : '');
+      fill(next.querySelector('.dnui-lost'), url, code);
+      return show(doc, next, url, push, y, back);
+    }).then(function () {
+      root.classList.remove('dnui-lost-seeking');
+      look(main.querySelector('.dnui-lost'), url, code);
+    });
+  }
+  function bit(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+  function parts(url) { return path(url).split('/').filter(Boolean).map(function (p) { try { return decodeURIComponent(p); } catch (_) { return p; } }); }
+  // The words an address has in it: `2026/11/07/my-trip.html`, "my trip".
+  function words(p) { return (p || '').replace(/\.html?$/i, '').replace(/[-_+.\s]+/g, ' ').trim().toLowerCase(); }
+  function sought(url) {
+    var w = parts(url).filter(function (p) { return !/^\d+$/.test(p); });
+    return words(w[w.length - 1]);
+  }
+  function fill(box, url, code) {
+    if (!box) return;
+    var gone = code === 404 || code === 410, digits = box.querySelectorAll('.dnui-lost-code span');
+    box.setAttribute('data-dnui-lost', code);
+    digits[0].textContent = gone ? 4 : code > 0 ? String(code).charAt(0) : '';
+    digits[1].textContent = gone ? 4 : code > 0 ? String(code).charAt(2) : '';
+    var say = gone ? ['This page drifted off.', 'We looked everywhere, even behind the moon. There’s nothing at this address:']
+      : code < 0 ? ['Let’s look together.', 'What do you remember about the page? A word or two is plenty.']
+      : code ? ['Houston, we have a hiccup.', 'The site answered with a ' + code + ' instead of the page. It isn’t you, and it usually passes in a minute.']
+      : navigator.onLine === false ? ['We’ve lost the signal.', 'You seem to be offline. This page will come in by itself as soon as you’re back.']
+      : ['We’ve lost the signal.', 'The site isn’t answering just now. It’s worth trying again in a moment.'];
+    box.querySelector('.dnui-lost-title').textContent = say[0];
+    box.querySelector('.dnui-lost-lead').textContent = say[1];
+    var ways = box.querySelector('.dnui-lost-ways'), q = sought(url);
+    ways.textContent = '';
+    function way(text, act, href) {
+      var b = ways.appendChild(bit(href ? 'a' : 'button', ways.firstChild ? '' : 'dnui-lost-main', text));
+      if (href) b.href = href; else { b.type = 'button'; b.setAttribute('data-dnui-lost-do', act); }
+      return b;
+    }
+    var searches = !!window.__dnuiSearch;
+    if (code < 0 && searches) way('Search the site', 'search');
+    if (!gone && code >= 0) way('Try again', 'again');
+    way('Take me home', '', new URL('/', location.href).href);
+    if (gone && searches) {
+      if (q) way('Search for “' + (q.length > 32 ? q.slice(0, 31).trim() + '…' : q) + '”', 'search').setAttribute('data-dnui-lost-words', q); else way('Search the site', 'search');
+    }
+    if (searches && (gone || code < 0)) way('Surprise me', 'random');
+    if (gone) trail(box, url, {});
+  }
+  // The address in its parts: those that are pages, to go to; the one that
+  // isn't, outlined. (Plain until the site's index says which are.)
+  function trail(box, url, known) {
+    var old = box.querySelector('.dnui-lost-path'), line = bit('p', 'dnui-lost-path'), at = '/', all = parts(url);
+    line.setAttribute('aria-label', 'Address');
+    line.appendChild(bit('a', '', location.hostname)).href = new URL('/', location.href).href;
+    all.forEach(function (p, i) {
+      at += encodeURIComponent(p) + '/';
+      var last = i === all.length - 1, to = !last && known[at.toLowerCase()];
+      var one = line.appendChild(bit(to ? 'a' : 'span', last ? 'dnui-lost-gap' : '', p));
+      if (to) one.href = to;
+    });
+    if (old) old.parentNode.replaceChild(line, old); else box.querySelector('.dnui-lost-lead').insertAdjacentElement('afterend', line);
+  }
+  // How alike two addresses' words are, from 0 to 1: the words they share,
+  // or how few letters apart they are.
+  function alike(a, b) {
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+    var x = a.split(' '), y = b.split(' '), both = 0;
+    x.forEach(function (w) { if (w.length > 2 && y.some(function (v) { return v === w || (w.length > 4 && v.length > 4 && (v.indexOf(w) === 0 || w.indexOf(v) === 0)); })) both++; });
+    var shared = 2 * both / (x.length + y.length);
+    if (a.length > 40 || b.length > 40 || Math.abs(a.length - b.length) > 4) return shared;
+    for (var row = [], j = 0; j <= b.length; j++) row[j] = j;
+    for (var i = 1; i <= a.length; i++) for (var was = row[0], k = (row[0] = i, 1); k <= b.length; k++) {
+      var next = Math.min(row[k] + 1, row[k - 1] + 1, was + (a.charAt(i - 1) === b.charAt(k - 1) ? 0 : 1));
+      was = row[k]; row[k] = next;
+    }
+    return Math.max(shared, 1 - row[b.length] / Math.max(a.length, b.length) * 1.4);
+  }
+  // Then what the site's own index knows: the parts of the address that
+  // exist, and what was probably meant. The cat looks where the pointer is.
+  function look(box, url, code) {
+    if (!box || box.dnuiLooks) return;
+    box.dnuiLooks = true;
+    var due = false;
+    if (!reduced()) box.addEventListener('pointermove', function (e) {
+      if (due) return;
+      due = true;
+      var x = e.clientX, y = e.clientY;
+      requestAnimationFrame(function () {
+        due = false;
+        var eyes = box.querySelector('.dnui-lost-cat'), b = eyes && eyes.getBoundingClientRect();
+        if (!b) return;
+        var dx = x - b.left - b.width / 2, dy = y - b.top - b.height / 2, far = Math.max(1, Math.hypot(dx, dy)), reach = Math.min(1, far / 140);
+        eyes.style.setProperty('--dnui-look-x', (dx / far * 5 * reach).toFixed(1) + 'px');
+        eyes.style.setProperty('--dnui-look-y', (dy / far * 4 * reach).toFixed(1) + 'px');
+      });
+    }, { passive: true });
+    if ((code !== 404 && code !== 410) || !window.__dnuiSearch) return;
+    window.__dnuiSearch.load().then(function (items) {
+      if (!box.isConnected) return;
+      var known = {}, q = sought(url), here = path(url).toLowerCase(), found = [];
+      function know(u) { var p = path(u); if (!/\/$/.test(p)) return; known[p.toLowerCase()] = u.href; }
+      each(document.querySelectorAll('[data-dnui-shared] a[href]'), function (a) { var u = new URL(a.href, location.href); if (u.origin === location.origin && !u.hash) know(u); });
+      items.forEach(function (o) {
+        var u = new URL(o.url, location.href), mine = words(parts(u).filter(function (p) { return !/^\d+$/.test(p); }).pop()) || words(parts(u).pop());
+        if (!u.hash) know(u);
+        var d = /^\/(\d{4})\/(\d\d)\/(\d\d)\//.exec(path(u));
+        if (d) { known['/' + d[1] + '/' + d[2] + '/'] = '/archive/#' + d[1] + '-' + d[2]; known['/' + d[1] + '/' + d[2] + '/' + d[3] + '/'] = '/archive/#' + d[1] + '-' + d[2] + '-' + d[3]; }
+        if (u.hash) mine = words(u.hash.slice(1));
+        var s = Math.max(alike(q, mine), alike(q, words(o.title)) * .98);
+        if (q && s >= .6) found.push([s, o]);
+      });
+      trail(box, url, known);
+      // (Nothing has those words: the search, to look another way.)
+      var b = box.querySelector('[data-dnui-lost-words]');
+      if (b && !window.__dnuiSearch.finds(q)) { b.removeAttribute('data-dnui-lost-words'); b.textContent = 'Search the site'; }
+      found.sort(function (a, b) { return b[0] - a[0] || String(b[1].date || '').localeCompare(String(a[1].date || '')); });
+      if (!found.length) return;
+      var list = bit('div', 'dnui-lost-found'), sure = found[0][0] === 1;
+      if (sure) found = found.filter(function (f) { return f[0] === 1; });
+      list.appendChild(bit('p', '', sure ? 'It may only have moved. Is this it?' : found.length === 1 ? 'Is it this one?' : 'Is it one of these?'));
+      found.slice(0, 3).forEach(function (f) {
+        var o = f[1], a = list.appendChild(bit('a')), when = o.date ? new Date(o.date) : null;
+        a.href = o.url;
+        a.appendChild(bit('strong', '', o.title || (o.text || '').slice(0, 90) || o.url));
+        a.appendChild(bit('small', '', when && !isNaN(when) ? when.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : path(new URL(o.url, location.href))));
+      });
+      box.querySelector('.dnui-lost-words').appendChild(list);
+    }).catch(function () {});
+  }
+  // The page asked for again; the scene stays until it comes.
+  function again(asked) {
+    var box = main.querySelector('.dnui-lost'), url = new URL(location.href), button = box && box.querySelector('[data-dnui-lost-do=again]');
+    if (!box || box.dnuiAsking) return;
+    box.dnuiAsking = true;
+    if (button) button.textContent = 'Looking…';
+    get(url.href).then(function () { if (box.isConnected) go(url, 'replace', 0); }, function (e) {
+      box.dnuiAsking = false;
+      if (!box.isConnected) return;
+      var code = +(e && e.message) || 0;
+      if (button) button.textContent = 'Try again';
+      if (String(code) !== box.getAttribute('data-dnui-lost')) { fill(box, url, code); return; }
+      if (asked) box.querySelector('.dnui-lost-lead').textContent = 'Still nothing but static. ' + (code ? 'Give it a minute, then try once more.' : 'We’ll keep listening.');
+    });
+  }
+  window.addEventListener('online', function () { var box = main.querySelector('.dnui-lost[data-dnui-lost="0"]'); if (box) again(); });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-dnui-lost-do]'), act = b && b.getAttribute('data-dnui-lost-do');
+    if (act === 'again') again(true);
+    else if (act === 'search') window.__dnuiSearch.open(b.getAttribute('data-dnui-lost-words') || '');
+    else if (act === 'random') window.__dnuiSearch.load().then(function (items) {
+      var posts = items.filter(function (o) { return o.kind === 'post' || o.kind === 'article'; }), one = posts[Math.floor(Math.random() * posts.length)];
+      if (one) go(new URL(one.url, location.href), true, 0);
+    });
+  });
+  // Come from the theme's 404 (`/archive/?lost`, which has no scripts to
+  // say anything more itself): what it was, if the browser says. A date
+  // is in the archive, here.
+  function seek() {
+    var was = null;
+    try { was = new URL(document.referrer); } catch (_) {}
+    if (!was || was.origin !== location.origin || path(was) === '/' || path(was) === path(location)) { lose(new URL(location.href), -1, 'replace', 0); return; }
+    var d = /^\/(\d{4})\/(\d\d?)(?:\/(\d\d?))?\/?$/.exec(path(was)), two = function (n) { return ('0' + n).slice(-2); };
+    if (d && document.getElementById(d[1] + '-' + two(d[2]))) { location.replace(path(location) + '#' + d[1] + '-' + two(d[2]) + (d[3] ? '-' + two(d[3]) : '')); return; }
+    was.hash = '';
+    lose(was, 404, 'replace', 0);
+  }
+  // (Once the page's other scripts are in: search has the site's index.
+  // A 404 that can run them, as on another host, says what it can itself.)
+  function begin() {
+    var box = main.querySelector('.dnui-lost'), asked = /[?&]lost(?:[=&]|$)/.test(location.search), url = new URL(location.href);
+    if (!box && !asked) return;
+    function now() { if (asked) seek(); else { fill(box, url, 404); look(box, url, 404); } }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', now, { once: true }); else now();
+  }
+  return { lose: lose, begin: begin };
+  })();
   function go(url, push, y, back) {
     // (Only from one of them: the blog's page 2 has the marker too.)
     var here = places();
@@ -1657,6 +1876,13 @@
         stack.tm.going = null; stack.tm.target = null; stack.tm.queued = null; stack.tm.coast = 0;
         return;
       }
+      // Not there, or no answer: said so here, the way back still at hand.
+      // (Anything else, a page that loads only whole, a file: the browser's.)
+      var code = e && e.dnuiUnread ? +e.message : NaN;
+      if (code >= 400 || e instanceof TypeError && e.dnuiUnread) {
+        note('lost', url.pathname + ' ' + (code || 'no answer'));
+        return lost.lose(url, code || 0, push, y, back).catch(function () { if (push) location.href = url.href; else location.reload(); });
+      }
       if (push) location.href = url.href; else location.reload();
     }).then(function () {
       if (loading === token) { loading = null; root.removeAttribute('aria-busy'); flushStep(); }
@@ -1686,6 +1912,7 @@
   else if (location.hash) {
     var named = null;
     try { named = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (_) {}
+    named = dated(location.hash) || named;
     if (named) { fold(named); named.scrollIntoView({ behavior: 'instant', block: 'start' }); holdAt(named); }
   }
   step = (was && was.n) || 0;
@@ -1698,7 +1925,7 @@
   else if (termHome(location)) timeMachineTerm('replace', new URL(location.href));
   // What the server sent for this page, to compare shared blocks with.
   (window.requestIdleCallback || function (fn) { setTimeout(fn, 1200); })(function () {
-    get(location.href).then(function (page) { if (!sent) remember(new DOMParser().parseFromString(page.text, 'text/html')); }, function () {});
+    get(location.href).then(function (page) { shell = page.text; if (!sent) remember(new DOMParser().parseFromString(page.text, 'text/html')); }, function () {});
   });
 
   // A card in the main part (a list's item) that a link is in.
@@ -3019,7 +3246,7 @@
   // any smooth scroll has finished.
   window.addEventListener('hashchange', function () {
     var id = location.hash ? decodeURIComponent(location.hash.slice(1)) : '';
-    var spot = id && document.getElementById(id);
+    var spot = dated(location.hash) || id && document.getElementById(id);
     if (!spot) return;
     // (Folded away, the browser couldn't go there: unfolded, then there.)
     if (spot.closest('[data-dnui-folded]')) { unfold(true); spot.scrollIntoView({ behavior: 'instant', block: 'start' }); }
@@ -3377,4 +3604,5 @@
   document.addEventListener('touchstart', warm, { passive: true });
   document.addEventListener('focusin', warm);
   markCurrent();
+  lost.begin();
 })();

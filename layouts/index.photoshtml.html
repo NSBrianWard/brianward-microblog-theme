@@ -9,9 +9,8 @@ function put(){var a=['255 0.17','305 0.18','350 0.18','25 0.19','55 0.16','90 0
 ['text','contrast','vision'].forEach(function(k){set(k,/^[a-z]+$/.test(v[k]||'')?v[k]:'')})}
 window.__dnuiVisitor={get:function(k){return v[k]||''},set:function(k,x){if(x)v[k]=x;else delete v[k];try{localStorage.setItem(K,JSON.stringify(v))}catch(_){}put();try{document.dispatchEvent(new CustomEvent('dnui:visitor',{detail:k}))}catch(_){}}};put();
 window.addEventListener('storage',function(e){if(e.key!==K)return;try{v=JSON.parse(e.newValue||'{}')||{}}catch(_){v={}}put();try{document.dispatchEvent(new CustomEvent('dnui:visitor'))}catch(_){}})})(document.documentElement)</script>
-<script>(function(d){d.classList.add('dnui-reveals');setTimeout(function(){if(!window.__dnuiReveals)d.classList.remove('dnui-reveals')},4000)})(document.documentElement)</script>
 <script>(function(d){if(/[?&]view=[^&]/.test(location.search)){d.classList.add('dnui-view-asked');setTimeout(function(){d.classList.remove('dnui-view-asked')},3000)}})(document.documentElement)</script>
-<link rel="stylesheet" href="/dnui/site.css?v=1.0.358" /><style>html.dnui-view-asked [data-dnui-gallery]{visibility:hidden}html.dnui-view-asked [data-dnui-gallery-view]{background:none!important;box-shadow:none!important}</style>
+<link rel="stylesheet" href="/dnui/site.css?v=1.0.377" /><style>html.dnui-view-asked [data-dnui-gallery]{visibility:hidden}html.dnui-view-asked [data-dnui-gallery-view]{background:none!important;box-shadow:none!important}</style>
 {{ end }}
 {{ define "main" }}
 <div class="page-content">
@@ -26,14 +25,17 @@ window.addEventListener('storage',function(e){if(e.key!==K)return;try{v=JSON.par
                     </div>
                     <div class="photos" style="--dnui-columns: 3; --dnui-gap: 10px; --dnui-ratio: 1" data-dnui-gallery="grid" data-dnui-autoplay="" data-dnui-controls="" data-dnui-lightbox="">
                         {{ $dnuiPages11 := where $.Site.RegularPages "Type" "post" }}
-                        {{ $dnuiPages11 = where $dnuiPages11 "Params.photos" "!=" nil }}
+                        {{ $dnuiPages11 = where $dnuiPages11 "Params.categories" "intersect" (slice "photography") }}
+                        {{ $dnuiN11 := 0 }}{{ $dnuiMore11 := false }}
                         {{ range $dnuiI11, $dnuiP11 := $dnuiPages11 }}
+                        {{ if and (not $dnuiMore11) (ge $dnuiN11 60) }}{{ $dnuiMore11 = true }}<template data-dnui-more>{{ end }}{{ $dnuiN11 = add $dnuiN11 (len ($dnuiP11.Params.photos | default (slice 1))) }}
                         {{ range $dnuiJ12, $dnuiV12 := $dnuiP11.Params.photos }}
-                        <figure data-dnui-reveal="zoom">
+                        <figure>
                             <a href="{{ $dnuiP11.RelPermalink }}"><img src="{{ (printf "https://cdn.micro.blog/photos/600x/%s" (urlquery $dnuiV12)) }}" alt="" loading="lazy" width="{{ with $dnuiP11.Params.photos_with_metadata }}{{ range first 1 (where . "url" $dnuiV12) }}{{ with .width }}{{ . }}{{ end }}{{ end }}{{ end }}" height="{{ with $dnuiP11.Params.photos_with_metadata }}{{ range first 1 (where . "url" $dnuiV12) }}{{ with .height }}{{ . }}{{ end }}{{ end }}{{ end }}" /><span class="photo-about"><span class="photo-what">{{ with $dnuiP11.Title }}{{ . }}{{ else }}{{ $dnuiP11.Summary | plainify | htmlUnescape | truncate 90 }}{{ end }}</span><time class="photo-when">{{ ($dnuiP11.Date.Format "Jan 2, 2006") }}</time></span></a>
                         </figure>
                         {{ end }}
                         {{ end }}
+                        {{ if $dnuiMore11 }}</template>{{ end }}
                     </div>
                 </div>
             </div>
@@ -68,6 +70,5 @@ window.addEventListener('storage',function(e){if(e.key!==K)return;try{v=JSON.par
   check();
   document.addEventListener('dnui:viewshow', check);
 })();</script>
-        
-        <script src="/dnui/galleries.js?v=1.0.358"></script>
+        <script src="/dnui/galleries.js?v=1.0.377"></script>
 {{ end }}
