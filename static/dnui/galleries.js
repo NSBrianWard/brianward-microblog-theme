@@ -721,6 +721,7 @@
     if (layout === 'slideshow') slideshow(g);
     else if (layout === 'carousel') carousel(g);
     else if (layout === 'flow') ui = flow(g).holder;
+    else if (layout === 'justified') justify(g);
     if (g.hasAttribute('data-dnui-play')) {
       var play = button('dnui-gallery-play', 'Play the photos full screen', '▶ Play');
       play.onclick = function () { openViewer(g, 0, true); };
@@ -762,12 +763,209 @@
     openViewer(scope, n, false, list);
   });
 
+  // Justified rows: each photo's shape, as --dnui-shape on it.
+  var shapes = {}, service = /^(https:\/\/(?:cdn\.)?micro\.blog\/photos\/)(\d+)(x?\/)/;
+  function shapeOf(im) {
+    var w = +im.getAttribute('width'), h = +im.getAttribute('height');
+    if (w > 0 && h > 0) return w / h;
+    if (im.complete && im.naturalWidth && im.naturalHeight) return im.naturalWidth / im.naturalHeight;
+    return shapes[im.getAttribute('src')] || 0;
+  }
+  // The ones that don't say: from a copy 60 pixels wide, a couple of
+  // kilobytes each, not the photos themselves (hundreds, on a page of them).
+  // Once the page has loaded, a few at a time, and not waited for long: the
+  // service makes a copy when it's first asked for, and now and then stalls.
+  var asking = [], busy = 0;
+  function probe(list, found) {
+    list.forEach(function (im) {
+      var src = im.getAttribute('src') || '';
+      if (service.test(src) && !shapeOf(im)) asking.push({ im: im, src: src, found: found });
+    });
+    if (document.readyState === 'complete') ask(); else window.addEventListener('load', ask, { once: true });
+  }
+  function ask() {
+    while (busy < 8 && asking.length) (function (one) {
+      // (Its page gone, or known by now: the photo itself came first.)
+      if (!one.im.isConnected || shapes[one.src]) { if (one.found) one.found(); return; }
+      var small = new Image(), late = setTimeout(done, 6000);
+      busy++;
+      function done() {
+        if (!small) return;
+        if (small.naturalHeight) shapes[one.src] = small.naturalWidth / small.naturalHeight;
+        small.onload = small.onerror = null;
+        if (!small.complete) small.src = '';
+        small = null;
+        clearTimeout(late);
+        busy--;
+        if (one.found) one.found();
+        ask();
+      }
+      small.onload = small.onerror = done;
+      small.src = one.src.replace(service, '$160$3');
+    })(asking.shift());
+  }
+  function justify(g) {
+    if (g.getAttribute('data-dnui-gallery') !== 'justified') return;
+    var due = 0;
+    // The shapes known by now; the photos still without one.
+    function put() {
+      due = 0;
+      if (!g.isConnected) return [];
+      var items = photos(g), unknown = [], first = -1, held = null, was = 0;
+      var now = items.map(function (item, i) {
+        var im = imageOf(item), r = im ? shapeOf(im) : 0;
+        if (im && !r) unknown.push(im);
+        // (A panorama or a long screenshot, within reason.)
+        r = r ? String(Math.round(Math.max(.4, Math.min(5, r)) * 1000) / 1000) : '';
+        if (first < 0 && r !== item.style.getPropertyValue('--dnui-shape')) first = i;
+        return r;
+      });
+      if (first < 0 && g.dnuiRows) return unknown;
+      // (The photo at the top of the window stays there as those above it
+      // take their shapes. Not as the view is first laid out: whoever opens
+      // the page, or comes back to it, says where it's scrolled to.)
+      if (scrollY > 0 && g.dnuiRows) held = items.filter(function (i) { was = i.getBoundingClientRect().top; return was >= 0; })[0];
+      now.forEach(function (r, i) { if (r) items[i].style.setProperty('--dnui-shape', r); });
+      rows(g, items, first);
+      if (held) {
+        var moved = held.getBoundingClientRect().top - was;
+        if (Math.abs(moved) > 1) scrollBy({ top: moved, left: 0, behavior: 'instant' });
+      }
+      sharpen(g, items);
+      return unknown;
+    }
+    // (Several together, not a shuffle for each.)
+    function soon() { if (!due) due = setTimeout(put, 350); }
+    g.dnuiRows = null;
+    var unknown = put();
+    if (unknown.length) {
+      probe(unknown, soon);
+      // Or the picture itself says, once it's there.
+      if (!g.dnuiShapes) {
+        g.dnuiShapes = true;
+        g.addEventListener('load', function () { if (g.getAttribute('data-dnui-gallery') === 'justified') soon(); }, true);
+      }
+    }
+    if (!g.dnuiSized && window.ResizeObserver) {
+      var wide = g.clientWidth, still = 0;
+      (g.dnuiSized = new ResizeObserver(function () {
+        if (g.clientWidth === wide || g.getAttribute('data-dnui-gallery') !== 'justified') return;
+        wide = g.clientWidth;
+        requestAnimationFrame(function () { rows(g, photos(g)); });
+        clearTimeout(still);
+        still = setTimeout(function () { if (g.isConnected && g.getAttribute('data-dnui-gallery') === 'justified') sharpen(g, photos(g)); }, 200);
+      })).observe(g);
+    }
+  }
+  // Where the rows break: of all the ways, the one whose rows are nearest
+  // the height asked for, all together. Each photo's share of its row is
+  // then its width (a hair under, for the rest to grow into), so they scale
+  // with the window between one set of breaks and the next. (`from`: the
+  // first photo whose shape is new; the rows before its own stay.)
+  function rows(g, items, from) {
+    var css = getComputedStyle(g), across = parseFloat(css.getPropertyValue('--dnui-columns')) || 3, gap = parseFloat(css.columnGap) || 0;
+    var wide = g.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight), tall = (wide - (across - 1) * gap) / across / 1.5;
+    var r = items.map(function (i) { return parseFloat(i.style.getPropertyValue('--dnui-shape')) || 1.5; }), n = r.length;
+    if (!(tall > 0) || !n) return;
+    function height(sum, count) { return (wide - (count - 1) * gap) / sum; }
+    var starts = from > 0 && g.dnuiRows ? g.dnuiRows.filter(function (k) { return k <= from; }) : [], start = starts.length ? starts.pop() : 0;
+    // best[i]: the photos from i on, and the first of the row after theirs.
+    var best = [];
+    best[n] = { cost: 0 };
+    for (var i = n - 1; i >= start; i--) {
+      best[i] = { cost: Infinity };
+      for (var j = i, sum = 0; j < n; j++) {
+        sum += r[j];
+        var h = height(sum, j - i + 1), off = Math.log(h / tall), cost = off * off + best[j + 1].cost;
+        // (The last row may be part empty: better fuller.)
+        if (j === n - 1 && off > .25) cost = .06 + .3 * (1 - tall / h);
+        if (cost < best[i].cost) best[i] = { cost: cost, next: j + 1, sum: sum, height: h };
+        if (h < tall * .5) break;
+      }
+    }
+    for (var at = start; at < n;) {
+      starts.push(at);
+      var row = best[at], count = row.next - at, part = row.next === n && Math.log(row.height / tall) > .25;
+      for (var k = at; k < row.next; k++) {
+        var st = items[k].style;
+        st.setProperty('--dnui-basis', part ? (tall * r[k] / wide * 100).toFixed(3) + '%' : 'calc((100% - ' + (count - 1) * gap + 'px)*' + (r[k] / row.sum * .998).toFixed(5) + ')');
+        if (part) st.setProperty('--dnui-grow', '0'); else st.removeProperty('--dnui-grow');
+      }
+      at = row.next;
+    }
+    g.dnuiRows = starts;
+  }
+  // A tile wider than its copy is sharp for has a larger one (read as it
+  // comes near, as the page's own are). 800 pixels and no more: at 1,000
+  // a few hundred of them take half as much memory again in Safari, for
+  // sharpness that's hard to see at this size.
+  function sharpen(g, items) {
+    if (navigator.connection && navigator.connection.saveData) return;
+    items.map(function (item) { var im = imageOf(item); return im && { im: im, need: im.clientWidth * (window.devicePixelRatio || 1) }; }).forEach(function (t) {
+      var m = t && service.exec(t.im.getAttribute('src') || '');
+      if (!m || t.need <= +m[2] * 1.1 || +m[2] >= 800) return;
+      var src = t.im.getAttribute('src'), large = src.replace(service, '$1800$3');
+      shapes[large] = shapes[src] || 0;
+      t.im.src = large;
+    });
+  }
+
+  // The choice of view.
+  function viewed(control) {
+    var sel = control.getAttribute('data-dnui-gallery-views'), g = null;
+    try { g = sel ? document.querySelector(sel) : null; } catch (_) {}
+    return g || (control.closest('[data-dnui-main]') || document).querySelector('[data-dnui-gallery]');
+  }
+  function viewName(b) { return b.textContent.trim().toLowerCase().replace(/\s+/g, '-'); }
+  // (`picked`: the one just pressed, where the address can't say, as in a
+  // page opened from a file.)
+  function showView(control, gently, picked) {
+    var g = viewed(control), buttons = control.querySelectorAll('[data-dnui-gallery-view]'), asked = new URLSearchParams(location.search).get('view'), to = buttons[0];
+    if (!g || !to) return;
+    each(buttons, function (b) { if (asked && viewName(b) === asked) to = b; });
+    if (picked) to = picked;
+    each(buttons, function (b) { b.setAttribute('aria-pressed', b === to ? 'true' : 'false'); });
+    var layout = to.getAttribute('data-dnui-gallery-view');
+    if (g.getAttribute('data-dnui-gallery') === layout) return;
+    g.setAttribute('data-dnui-gallery', layout);
+    justify(g);
+    // The photos in the window come in gently in their new places (those
+    // only: the whole gallery is many screens tall).
+    if (gently && !reduce && g.animate) photos(g).forEach(function (item) {
+      var b = item.getBoundingClientRect();
+      if (b.bottom > 0 && b.top < innerHeight) item.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
+    });
+  }
+  function showViews(gently) { each(document.querySelectorAll('[data-dnui-gallery-views]'), function (c) { showView(c, gently === true); });
+    document.documentElement.classList.remove('dnui-view-asked');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-dnui-gallery-views] [data-dnui-gallery-view]');
+    if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    var control = b.closest('[data-dnui-gallery-views]'), at = new URL(location.href);
+    at.hash = '';
+    if (b === control.querySelector('[data-dnui-gallery-view]')) at.searchParams.delete('view'); else at.searchParams.set('view', viewName(b));
+    if (window.__dnuiListAt) window.__dnuiListAt(at.href);
+    else try { history.replaceState(history.state, '', at.href); } catch (_) {}
+    showView(control, true, b);
+  });
+  // (Over the choice, about to choose: the shapes not known yet.)
+  document.addEventListener('pointerover', function (e) {
+    var b = e.target.closest && e.target.closest('[data-dnui-gallery-view=justified]');
+    if (!b || b.dnuiAsked) return;
+    b.dnuiAsked = true;
+    var g = viewed(b.closest('[data-dnui-gallery-views]'));
+    if (g) probe(photos(g).map(imageOf).filter(Boolean), null);
+  });
+  document.addEventListener('dnui:viewswap', showViews);
+  document.addEventListener('dnui:address', showViews);
+  window.addEventListener('popstate', function () { if (!window.__dnuiListAt) showViews(); });
   // Each gallery once (a page group's router brings in more views).
   function start(root) {
     each((root || document).querySelectorAll('[data-dnui-gallery]'), function (g) {
       if (!g.__dnuiReady) { g.__dnuiReady = true; setUp(g); }
     });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { start(); }); else start();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { showViews(); start(); }); else { showViews(); start(); }
   document.addEventListener('dnui:viewadded', function (e) { start(e.target); });
 })();
