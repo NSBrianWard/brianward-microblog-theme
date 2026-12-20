@@ -1616,7 +1616,16 @@
     if (here[path(url)] !== undefined && here[shown] !== undefined) { loading = null; root.removeAttribute('aria-busy'); within(url, push, y); return; }
     var token = loading = {};
     root.setAttribute('aria-busy', 'true');
-    get(url.href).then(function (page) {
+    // (A step through the stack whose page doesn't come, the site being
+    // made anew or the network gone for a moment: asked for again, twice.)
+    var tries = stack && stack.tm && stack.tm.going ? 2 : 0;
+    function read() {
+      return get(url.href).catch(function (e) {
+        if (loading !== token || !tries) { e = e || new Error('none'); e.dnuiUnread = true; throw e; }
+        return new Promise(function (go) { setTimeout(go, tries-- === 2 ? 400 : 1500); }).then(read);
+      });
+    }
+    read().then(function (page) {
       if (loading !== token) return;
       var doc = new DOMParser().parseFromString(page.text, 'text/html');
       var next = doc.querySelector('[data-dnui-main]');
@@ -1639,8 +1648,15 @@
       var final = new URL(page.url);
       final.hash = url.hash;
       return show(doc, next, final, push, y, back);
-    }).catch(function () {
+    }).catch(function (e) {
       if (loading !== token) return;
+      // Still not there: the stack stays as it is, to try again. (Opened
+      // whole, the item would be out of the stack, its arrows gone.)
+      if (e && e.dnuiUnread && stack && stack.tm && stack.tm.going) {
+        note('unread', url.pathname);
+        stack.tm.going = null; stack.tm.target = null; stack.tm.queued = null; stack.tm.coast = 0;
+        return;
+      }
       if (push) location.href = url.href; else location.reload();
     }).then(function () {
       if (loading === token) { loading = null; root.removeAttribute('aria-busy'); flushStep(); }
@@ -2340,7 +2356,7 @@
     setTimeout(refit, 450);
     setTimeout(refit, 900);
   }
-  new MutationObserver(schemeChanged).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-color-scheme', 'data-dnui-scheme', 'data-dnui-accent', 'data-dnui-contrast', 'data-dnui-vision', 'data-dnui-font', 'data-dnui-text'] });
+  new MutationObserver(schemeChanged).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-color-scheme', 'data-dnui-scheme', 'data-dnui-accent', 'data-dnui-contrast', 'data-dnui-vision', 'data-dnui-text'] });
   if (window.matchMedia) {
     var dark = matchMedia('(prefers-color-scheme: dark)');
     if (dark.addEventListener) dark.addEventListener('change', schemeChanged); else if (dark.addListener) dark.addListener(schemeChanged);

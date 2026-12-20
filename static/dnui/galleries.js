@@ -208,9 +208,10 @@
         source.full = full;
         // (At the size the full one will be, so it doesn't grow then. A
         // copy narrower than the width asked of the photo service is the
-        // whole picture already.)
+        // whole picture already: by more than the pixel or two a wide one's
+        // is rounded down by.)
         var asked = /^https:\/\/cdn\.micro\.blog\/photos\/(\d+)x?\//.exec(src);
-        if (asked && original.complete && original.naturalWidth && original.naturalWidth < +asked[1]) source.full = '';
+        if (asked && original.complete && original.naturalWidth && original.naturalWidth < +asked[1] * .98) source.full = '';
         else f.className = 'dnui-fit';
       }
       f.appendChild(image);

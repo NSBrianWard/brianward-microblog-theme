@@ -65,8 +65,7 @@
     });
     return s;
   }
-  // The page laid out anew while it's drawn back (another font, or text a
-  // size up): each part, and the panel, put where they go now.
+  // The page laid out anew while it's drawn back (its text a size up): each part, and the panel, put where they go now.
   function again(smooth) {
     if (!shown || !panel) return;
     var was = items.map(function (it) { return getComputedStyle(it.el).transform; });
@@ -221,9 +220,8 @@
   document.addEventListener('dnui:visitor', function (e) {
     if (!shown) return;
     colour(); setTimeout(colour, 450);
-    if (e.detail && !/^(font|text|contrast)$/.test(e.detail)) return;
+    if (e.detail && !/^(text|contrast)$/.test(e.detail)) return;
     again(true);
-    if (document.fonts && document.fonts.ready) setTimeout(function () { document.fonts.ready.then(function () { again(true); }); }, 60);
   });
   // A window made narrower or wider (not a phone's bars coming and going).
   var wide = innerWidth;
