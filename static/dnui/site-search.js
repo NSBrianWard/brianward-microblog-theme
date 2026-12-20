@@ -31,7 +31,7 @@
     var v = b && b.getAttribute('data-dnui-site-search');
     return new URL(v || (base ? 'search.json' : 'dnui/search.json'), v || !base ? location.href : base).href;
   }
-  function json(u) { return fetch(u, { headers: { Accept: 'application/json' } }).then(function (r) { if (!r.ok) throw r.status; return r.json(); }); }
+  function json(u) { return fetch(u, { cache: 'no-cache', headers: { Accept: 'application/json' } }).then(function (r) { if (!r.ok) throw r.status; return r.json(); }); }
   function load(b) {
     if (loading) return loading;
     var out = [], seen = {}, u = indexURL(b);

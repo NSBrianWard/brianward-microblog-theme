@@ -749,7 +749,7 @@
   function get(href) {
     var k = bare(href);
     if (cache[k]) return cache[k];
-    var p = cache[k] = fetch(k, { credentials: 'same-origin' }).then(function (r) {
+    var p = cache[k] = fetch(k, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
       var type = r.headers.get('content-type') || '';
       if (!r.ok || type.indexOf('html') < 0) throw new Error(r.status);
       return r.text().then(function (text) { return { text: text, url: r.url || k }; });

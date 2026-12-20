@@ -31,8 +31,11 @@
     var q = new URLSearchParams(location.search), show = q.get('show'), kind = show === 'articles' ? 'article' : show === 'posts' ? 'post' : '';
     return { kind: kind, page: kind ? Math.max(1, parseInt(q.get('page'), 10) || 1) : 1 };
   }
+  // (Read afresh, `no-cache`, here and in the other scripts that read the
+  // site's own pages: a server that doesn't say how long a page lasts, as
+  // Micro.blog, leaves browsers to show a copy from before the last update.)
   function json(url) {
-    return fetch(url, { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+    return fetch(url, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
   }
   // Every post, in order: { path, kind }.
   function postOrder() {
@@ -58,7 +61,7 @@
   var pages = {}, kept = [];
   function read(url) {
     if (pages[url]) return pages[url];
-    var p = pages[url] = fetch(url, { credentials: 'same-origin' }).then(function (r) {
+    var p = pages[url] = fetch(url, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
       if (!r.ok) throw new Error(r.status);
       return r.text().then(function (text) {
         var doc = new DOMParser().parseFromString(text, 'text/html'), main = doc.querySelector('[data-dnui-main]') || doc.body;
