@@ -1113,16 +1113,22 @@
   }
 
   // The choice of view.
+  window.__dnuiViews = true;
   function viewed(control) {
     var sel = control.getAttribute('data-dnui-gallery-views'), g = null;
     try { g = sel ? document.querySelector(sel) : null; } catch (_) {}
     return g || (control.closest('[data-dnui-main]') || document).querySelector('[data-dnui-gallery]');
   }
+  // The one the page's own address shows: the first, or a phone's own.
+  var phone = window.matchMedia ? matchMedia('(max-width:600px),(max-height:500px) and (pointer:coarse)') : null;
+  function ownView(control) {
+    return (phone && phone.matches && control.querySelector('[data-dnui-gallery-phone]')) || control.querySelector('[data-dnui-gallery-view]');
+  }
   function viewName(b) { return b.textContent.trim().toLowerCase().replace(/\s+/g, '-'); }
   // (`picked`: the one just pressed, where the address can't say, as in a
   // page opened from a file.)
   function showView(control, gently, picked) {
-    var g = viewed(control), buttons = control.querySelectorAll('[data-dnui-gallery-view]'), asked = new URLSearchParams(location.search).get('view'), to = buttons[0];
+    var g = viewed(control), buttons = control.querySelectorAll('[data-dnui-gallery-view]'), asked = new URLSearchParams(location.search).get('view'), to = ownView(control);
     if (!g || !to) return;
     each(buttons, function (b) { if (asked && viewName(b) === asked) to = b; });
     if (picked) to = picked;
@@ -1143,7 +1149,7 @@
     if (!b || b.getAttribute('aria-pressed') === 'true') return;
     var control = b.closest('[data-dnui-gallery-views]'), at = new URL(location.href);
     at.hash = '';
-    if (b === control.querySelector('[data-dnui-gallery-view]')) at.searchParams.delete('view'); else at.searchParams.set('view', viewName(b));
+    if (b === ownView(control)) at.searchParams.delete('view'); else at.searchParams.set('view', viewName(b));
     // (First, while it's still where it was: the address is followed too.)
     showView(control, true, b);
     if (window.__dnuiListAt) window.__dnuiListAt(at.href);
@@ -1157,6 +1163,8 @@
     var g = viewed(b.closest('[data-dnui-gallery-views]'));
     if (g) probe(photos(g).map(imageOf).filter(Boolean), null);
   });
+  // (A window made as narrow as a phone's, or wide again.)
+  if (phone && phone.addEventListener) phone.addEventListener('change', function () { if (document.querySelector('[data-dnui-gallery-phone]')) showViews(); });
   document.addEventListener('dnui:viewswap', showViews);
   document.addEventListener('dnui:address', showViews);
   window.addEventListener('popstate', function () { if (!window.__dnuiListAt) showViews(); });
