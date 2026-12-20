@@ -264,15 +264,26 @@
         var f = im.parentNode;
         if (!f) return;
         if (f.dnuiMove) { f.dnuiThen = swap; return; }
+        // (Not from under a finger: its touch would end there.)
+        if (down().length) { waiting.push(swap); return; }
         if (im.getAnimations && im.getAnimations().length) { im.src = url; return; }
-        big.alt = im.alt; big.className = im.className; big.dnuiDecoded = big.src;
+        big.alt = im.alt; big.className = im.className; big.style.cssText = im.style.cssText; big.dnuiDecoded = big.src;
         f.replaceChild(big, im);
       }
       big.onload = function () { (big.decode ? big.decode() : Promise.resolve()).then(swap, swap); };
       big.src = url;
     }
+    var zoom = { s: 1, x: 0, y: 0 }, waiting = [], at = -1;
     var p = player(g, function () { return slides; }, function (n) {
       var many = slides.length;
+      // On to another: the one zoomed goes back to its size as it leaves.
+      if (n !== at) {
+        var old = zoom.s !== 1 && slides[at] && slides[at].querySelector('img');
+        zoom = { s: 1, x: 0, y: 0 };
+        hold = null;
+        if (old) place(old, true);
+        at = n;
+      }
       sharpen(n); sharpen(n + 1); sharpen(n - 1);
       [n + 1, n - 1].forEach(function (k) { k = (k + many) % many; if (k !== n) { fill(k); drawable(slides[k], function () {}); } });
       for (var k = 0; k < many; k++) { var off = Math.abs(k - n); if (Math.min(off, many - off) > 2) empty(k); }
@@ -294,6 +305,8 @@
     function shut() {
       if (!viewer.isConnected) return;
       window.removeEventListener('popstate', popped);
+      window.removeEventListener('resize', turned);
+      if (coarse) { view.removeEventListener('resize', fit); view.removeEventListener('scroll', fit); }
       if (marked) { marked = false; history.back(); }
       p.playing = false;
       running = running.filter(function (r) { return r.p !== p; });
@@ -330,13 +343,168 @@
     next.onclick = function () { p.go(p.index + 1, 1); };
     play.onclick = function () { p.play(!p.playing); };
     p.fill = fill;
-    var x0 = null;
-    stage.addEventListener('pointerdown', function (e) { x0 = e.clientX; });
-    stage.addEventListener('pointerup', function (e) {
-      if (x0 === null) return;
-      var dx = e.clientX - x0; x0 = null;
-      if (Math.abs(dx) > 40) p.go(p.index + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+    // Fingers: a swipe steps; two zoom the photo, the place between them
+    // staying under them, as a phone's own photos do; one moves it about
+    // once it's zoomed, and two quick taps zoom to a place and back. (A
+    // mouse swipes only.)
+    // A page already pinched in, on a phone: the viewer is fitted to what's
+    // on screen, its buttons with it. With a mouse or trackpad the browser's
+    // own zoom is left alone: it's the way back out.
+    var view = window.visualViewport, coarse = !!view && matchMedia('(pointer: coarse)').matches;
+    function fit() {
+      if (!viewer.isConnected) return;
+      // (Safari's scale is an old one at times, just after a pinch; its width
+      // is right.)
+      var st = viewer.style, by = view.scale, wide = document.documentElement.clientWidth / (view.width || 1);
+      if (Math.abs(by / wide - 1) > .02) by = wide;
+      var near = by > 1.02;
+      st.right = st.bottom = near ? 'auto' : '';
+      st.left = near ? view.offsetLeft + 'px' : ''; st.top = near ? view.offsetTop + 'px' : '';
+      st.width = near ? view.width * by + 'px' : ''; st.height = near ? view.height * by + 'px' : '';
+      st.transformOrigin = near ? '0 0' : ''; st.transform = near ? 'scale(' + 1 / by + ')' : '';
+      // (Black past its edges too, under the browser's see-through bars.)
+      st.boxShadow = near ? '0 0 0 100vmax #000' : '';
+    }
+    if (coarse) { fit(); setTimeout(fit, 400); view.addEventListener('resize', fit); view.addEventListener('scroll', fit); }
+    if (!view || coarse || view.scale < 1.02) viewer.classList.add('dnui-zooms');
+    // How large the viewer's pixel is on the page (smaller, fitted so).
+    function unit() { return stage.getBoundingClientRect().width / (stage.clientWidth || 1) || 1; }
+    // The photo's zoom: its scale, and how far its middle is from the stage's.
+    var fingers = {}, hold = null, used = false, lastTap = null;
+    function down() { return Object.keys(fingers).map(function (k) { return fingers[k]; }); }
+    function shownPicture() { return p.shown && p.shown.querySelector('img'); }
+    // Where it is at this moment, gliding or zooming slowly by itself: it's
+    // caught there.
+    function grab(im) {
+      var m = null;
+      try { m = new DOMMatrix(getComputedStyle(im).transform); } catch (_) {}
+      if (im.getAnimations) im.getAnimations().forEach(function (a) { a.cancel(); });
+      if (m) zoom = { s: m.a || 1, x: m.e, y: m.f };
+      place(im, false);
+    }
+    function place(im, ease) {
+      im.style.transition = ease && !reduce ? 'transform .42s cubic-bezier(.2,.8,.3,1)' : 'none';
+      im.style.transformOrigin = '50% 50%';
+      // (Under a finger it's on the GPU, to keep up. At rest it isn't: Safari
+      // would go on enlarging what it drew at the size of the screen, not
+      // draw the detail there is to see.)
+      var to = zoom.x + 'px,' + zoom.y + 'px';
+      im.style.transform = zoom.s === 1 && !zoom.x && !zoom.y ? '' : (ease ? 'translate(' + to + ')' : 'translate3d(' + to + ',0)') + ' scale(' + zoom.s + ')';
+    }
+    // The picture's own size on the stage (fitted inside its element).
+    function sizeOf(im) {
+      var w = im.offsetWidth, h = im.offsetHeight, ratio = im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : w / (h || 1);
+      return w > h * ratio ? { w: h * ratio, h: h } : { w: w, h: w / ratio };
+    }
+    // How far it may be moved each way at a scale: to its edges, no further.
+    function roomOf(im, s) {
+      var size = sizeOf(im);
+      return { x: Math.max(0, (size.w * s - stage.clientWidth) / 2), y: Math.max(0, (size.h * s - stage.clientHeight) / 2) };
+    }
+    // As far in as four times, or its own pixels if it has more.
+    function mostOf(im) { return Math.min(10, Math.max(4, im.naturalWidth / (sizeOf(im).w || 1))); }
+    function within(v, most) { return Math.max(-most, Math.min(most, v)); }
+    // Past its edge it follows more and more reluctantly.
+    function stretch(v, most) { var over = Math.abs(v) - most; return over <= 0 ? v : (v < 0 ? -1 : 1) * (most + over * .35); }
+    // At scale s, what was at `from` (from the stage's middle) now at `to`.
+    function about(was, s, from, to) { var k = s / was.s; return { s: s, x: to.x - (from.x - was.x) * k, y: to.y - (from.y - was.y) * k }; }
+    function middle(list) {
+      var box = stage.getBoundingClientRect(), n = list.length, x = 0, y = 0;
+      list.forEach(function (f) { x += f.x / n; y += f.y / n; });
+      return { x: (x - box.left - box.width / 2) / unit(), y: (y - box.top - box.height / 2) / unit() };
+    }
+    function apart(list) { return Math.max(1, Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y)); }
+    // What the fingers now down start from.
+    function begin() {
+      var list = down().slice(0, 2), im = shownPicture();
+      hold = null;
+      if (!im || !list.length) return;
+      var at = middle(list), room = roomOf(im, zoom.s);
+      hold = { im: im, n: list.length, at: at, now: at, gap: list.length > 1 ? apart(list) : 0, was: zoom,
+               left: zoom.x >= room.x - 1, right: zoom.x <= 1 - room.x, vx: 0, vy: 0, t: performance.now() };
+    }
+    // Let go: back inside its limits, gliding on a little from a flick.
+    function settle(glide) {
+      var im = shownPicture();
+      if (!im) return;
+      var s = Math.max(1, Math.min(mostOf(im), zoom.s)), at = hold ? hold.now : { x: 0, y: 0 };
+      if (s < 1.05) s = 1;
+      if (s !== zoom.s) zoom = about(zoom, s, at, at);
+      var room = roomOf(im, s), on = glide && hold ? 160 : 0;
+      zoom = { s: s, x: within(zoom.x + (on && hold.vx * on), room.x), y: within(zoom.y + (on && hold.vy * on), room.y) };
+      place(im, true);
+    }
+    stage.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      var touch = e.pointerType !== 'mouse' && viewer.classList.contains('dnui-zooms'), im = shownPicture();
+      // (A new touch: any it never heard the end of are over.)
+      if (e.isPrimary) { fingers = {}; used = false; }
+      fingers[e.pointerId] = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), touch: touch };
+      if (!touch || !im) return;
+      if (down().length === 2) {
+        used = true;
+        if (p.playing) p.play(false);
+        grab(im);
+        im.style.willChange = 'transform';
+      } else if (zoom.s > 1) grab(im);
+      begin();
     });
+    stage.addEventListener('pointermove', function (e) {
+      var f = fingers[e.pointerId];
+      if (!f) return;
+      f.x = e.clientX; f.y = e.clientY;
+      if (!f.touch || !hold || !hold.im.isConnected) return;
+      var list = down().slice(0, 2), at = middle(list), t = performance.now();
+      if (hold.n === 2) {
+        var most = mostOf(hold.im), s = hold.was.s * apart(list) / hold.gap;
+        s = s < 1 ? Math.sqrt(s) : s > most ? most * Math.pow(s / most, .3) : s;
+        zoom = about(hold.was, s, hold.at, at);
+      } else if (zoom.s > 1) {
+        var room = roomOf(hold.im, zoom.s), dt = Math.max(1, t - hold.t);
+        hold.vx = hold.vx * .4 + (at.x - hold.now.x) / dt * .6;
+        hold.vy = hold.vy * .4 + (at.y - hold.now.y) / dt * .6;
+        zoom = { s: zoom.s, x: stretch(hold.was.x + at.x - hold.at.x, room.x), y: stretch(hold.was.y + at.y - hold.at.y, room.y) };
+      } else { hold.now = at; return; }
+      hold.now = at; hold.t = t;
+      place(hold.im, false);
+    });
+    function lift(e) {
+      var f = fingers[e.pointerId];
+      if (!f) return;
+      delete fingers[e.pointerId];
+      if (down().length) {
+        // (One of two lifted: the other carries on from here.)
+        if (hold) begin();
+        return;
+      }
+      var t = performance.now(), dx = (e.clientX - f.x0) / unit(), dy = (e.clientY - f.y0) / unit(), over = e.type === 'pointercancel', h = hold, im = shownPicture();
+      var tap = f.touch && !over && !used && t - f.t < 300 && Math.hypot(dx, dy) < 12, near = lastTap;
+      lastTap = tap ? { x: e.clientX, y: e.clientY, t: t } : null;
+      if (im) im.style.willChange = '';
+      if (tap && near && im && t - near.t < 350 && Math.hypot(near.x - e.clientX, near.y - e.clientY) / unit() < 40) {
+        lastTap = null;
+        if (p.playing) p.play(false);
+        grab(im);
+        var at = middle([{ x: e.clientX, y: e.clientY }]);
+        zoom = zoom.s > 1.05 ? { s: 1, x: 0, y: 0 } : about(zoom, Math.min(mostOf(im), 2.5), at, at);
+        hold = null;
+        settle(false);
+      } else if (zoom.s !== 1 || used) {
+        // Zoomed, a swipe goes on to the next photo only from its edge.
+        if (h && !used && !over && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && (dx < 0 ? h.right : h.left)) p.go(p.index + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+        else settle(!used && !over && h && t - h.t < 80);
+      } else if (!over && Math.abs(dx) > 40) p.go(p.index + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+      hold = null;
+      // (Sharper pictures that waited for the fingers.)
+      waiting.splice(0).forEach(function (fn) { fn(); });
+    }
+    stage.addEventListener('pointerup', lift);
+    stage.addEventListener('pointercancel', lift);
+    function turned() {
+      if (!viewer.isConnected) { window.removeEventListener('resize', turned); return; }
+      if (zoom.s > 1 && !hold) settle(false);
+    }
+    window.addEventListener('resize', turned);
     p.go(start, 1);
     p.play(playing);
     // The viewer takes focus (Tab reaches its controls), so opening it with
