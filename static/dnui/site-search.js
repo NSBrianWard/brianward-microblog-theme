@@ -235,8 +235,9 @@
     if (!r.terms.length) {
       input.setAttribute('aria-expanded', filter === 'all' ? 'false' : 'true');
       if (filter === 'all') {
-        // Places to look through: the years (and everything, in the
-        // archive), then the categories.
+        // Places to look through: the categories, then the years (and
+        // everything, in the archive) on one line, whose years slide
+        // sideways when they are too many for it.
         status.textContent = '';
         function section(title, of) {
           chips.appendChild(el('p', 'dnui-search-status', title));
@@ -244,16 +245,22 @@
           of.forEach(function (c) { line.appendChild(el('a', '', c.title)).href = c.url; });
           return line;
         }
+        if (cats.length) section('Categories', cats.slice().sort(function (a, b) { return a.title.localeCompare(b.title); }));
         if (years.length || archive) {
-          var dated = section(years.length ? 'Years' : 'Everything', years.slice().sort(function (a, b) { return b.title.localeCompare(a.title); }));
+          var dated = section(years.length ? 'Years' : 'Everything', []), run = dated.appendChild(el('span', 'dnui-search-years'));
+          dated.classList.add('dnui-search-dated');
+          years.slice().sort(function (a, b) { return b.title.localeCompare(a.title); }).forEach(function (y) { run.appendChild(el('a', '', y.title)).href = y.url; });
+          if (!years.length) run.remove();
+          else if (window.ResizeObserver) new ResizeObserver(function () { run.classList.toggle('dnui-search-over', run.scrollWidth > run.clientWidth + 1); }).observe(dated);
           if (archive) {
             var a = dated.appendChild(el('a', 'dnui-search-archive'));
             a.href = archive;
             a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v4H4ZM5.5 9v9.5A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/></svg>';
-            a.appendChild(document.createTextNode('Open the Archive'));
+            a.setAttribute('aria-label', 'Open the Archive');
+            a.appendChild(el('span', 'dnui-search-wide', 'Open the'));
+            a.appendChild(document.createTextNode('Archive'));
           }
         }
-        if (cats.length) section('Categories', cats.slice().sort(function (a, b) { return a.title.localeCompare(b.title); }));
         return;
       }
       // (How many there are is on its button already.)
