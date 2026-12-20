@@ -64,6 +64,7 @@
                               {{ end }}
                               {{ if (index $dnuiP15 "categories") }}
                               <div class="post-categories" data-dnui-reveal="fade">
+                              <b>Related Categories:</b>
                               {{ range $dnuiJ19, $dnuiV19 := (index $dnuiP15 "categories") }}
                               <p>
                               {{ if (index $dnuiV19 "url") }}<a href="/categories/{{ urlize (index $dnuiV19 "slug") }}/">{{ (index $dnuiV19 "name") }}</a>
@@ -115,7 +116,7 @@
   document.addEventListener('dnui:viewshow', check);
 })();</script>
         
-        <script src="/dnui/effects.js?v=1.0.336"></script>
-        <script src="/dnui/lite-video.js?v=1.0.336"></script>
-        <script src="/dnui/video-links.js?v=1.0.336"></script>
-        <script src="/dnui/galleries.js?v=1.0.336"></script>
+        <script src="/dnui/effects.js?v=1.0.338"></script>
+        <script src="/dnui/lite-video.js?v=1.0.338"></script>
+        <script src="/dnui/video-links.js?v=1.0.338"></script>
+        <script src="/dnui/galleries.js?v=1.0.338"></script>

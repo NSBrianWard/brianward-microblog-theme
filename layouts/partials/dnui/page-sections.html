@@ -42,7 +42,7 @@
     {{- end -}}
     {{- range $imageTags -}}{{- $body = replace $body . "" -}}{{- end -}}
     {{- $categories := slice -}}
-    {{- range findRE `(?is)<p>\s*(<(strong|b|em|i)>)?\s*(categories|category|tags)\s*:.*?</p>` $body 1 -}}
+    {{- range findRE `(?is)<p>\s*(<(strong|b|em|i)>)?\s*(related\s+)?(categories|category|tags)\s*:.*?</p>` $body 1 -}}
       {{- $body = replace $body . "" -}}
       {{- $line := replaceRE `(?s)^[^:]*:` "" (htmlUnescape (plainify .)) -}}
       {{- range split $line "," -}}
