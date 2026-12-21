@@ -1014,6 +1014,60 @@
   // Back to where a page was read: it may not be that long yet (its
   // pictures still taking their room), so the place is kept for a moment
   // as it grows, until the visitor scrolls themselves.
+  // Firefox, a page swapped in with its transition: the window doesn't
+  // scroll until the transition is over (on Windows, a scroll during one
+  // was lost: the window stayed on the old place, blank, until scrolled).
+  // The page is moved instead: shifted so the place it lands on is in the
+  // window from its first frame, and kept there as what's above it loads;
+  // once the transition's over, the shift comes off and the window
+  // scrolls by as much in the same moment, so nothing seen moves.
+  // (`target(shift)`: where the window is to be, in the page as laid out.)
+  var lift = null;
+  function liftTo(target) {
+    var els = [];
+    each(main.children, function (c) {
+      var cs = getComputedStyle(c);
+      if (cs.display === 'none' || /^(absolute|fixed|sticky)$/.test(cs.position)) return;
+      els.push({ el: c, pos: c.style.position, top: c.style.top, rel: cs.position === 'static' });
+    });
+    els.forEach(function (x) { if (x.rel) x.el.style.position = 'relative'; });
+    lift = { s: window.scrollY, els: els, target: target, shift: 0, t: 0, owner: moment };
+    relift();
+  }
+  // (As far down as the page goes, the room kept for the shift not counted.)
+  function liftLimit() {
+    var b = document.body, r = b.getBoundingClientRect();
+    return Math.max(0, r.bottom + window.scrollY + (parseFloat(getComputedStyle(b).marginBottom) || 0) - window.innerHeight);
+  }
+  function relift() {
+    var l = lift;
+    if (!l) return;
+    l.t = Math.max(0, Math.min(l.target(l.shift), liftLimit()));
+    var shift = Math.round(l.s - l.t);
+    if (shift !== l.shift) {
+      l.shift = shift;
+      l.els.forEach(function (x) { x.el.style.top = shift + 'px'; });
+    }
+    requestAnimationFrame(function () { if (lift === l) relift(); });
+  }
+  // (`go`: and scrolled there; a swap after this one, starting, leaves the
+  // window where it is.)
+  function unlift(go) {
+    var l = lift;
+    if (!l) return;
+    lift = null;
+    var theirs = window.scrollY - l.s;
+    l.els.forEach(function (x) { x.el.style.top = x.top; if (x.rel) x.el.style.position = x.pos; });
+    root.style.removeProperty('min-height');
+    if (!go) return;
+    var t = Math.max(0, Math.min(l.target(0), liftLimit())) + theirs;
+    var smooth = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
+    window.scrollTo({ top: t, left: 0, behavior: 'instant' });
+    root.style.scrollBehavior = smooth;
+    note('unlift', 'y=' + Math.round(window.scrollY));
+  }
+
   var letGo = function () {};
   function hold(y, ms) {
     steer();
@@ -1026,7 +1080,7 @@
         ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(function (k) { window.removeEventListener(k, moved); });
         return;
       }
-      if (Math.abs(window.scrollY - y) > 1) {
+      if (!lift && Math.abs(window.scrollY - y) > 1) {
         var smooth = root.style.scrollBehavior;
         root.style.scrollBehavior = 'auto';
         window.scrollTo({ top: y, left: 0, behavior: 'instant' });
@@ -1113,7 +1167,7 @@
     var waited = 0;
     function unfoldStill() {
       if (folded !== f) return;
-      if (root.hasAttribute('data-dnui-vt') && (waited += 100) < 5000) { setTimeout(unfoldStill, 100); return; }
+      if ((root.hasAttribute('data-dnui-vt') || lift) && (waited += 100) < 5000) { setTimeout(unfoldStill, 100); return; }
       unfold();
     }
     Promise.race([Promise.all(waits), new Promise(function (ok) { setTimeout(ok, 10000); })]).then(function () {
@@ -1155,7 +1209,7 @@
   // transform, as every entrance does.
   var anchor = null, anchorTop = 0;
   function layoutTop(el) { var t = 0; for (var x = el; x; x = x.offsetParent) t += x.offsetTop; return t; }
-  function anchorOff() { return (stack && stack.tm) || root.hasAttribute('data-dnui-vt'); }
+  function anchorOff() { return (stack && stack.tm) || root.hasAttribute('data-dnui-vt') || !!lift; }
   // (Something near the top of the window, in the page's own part.)
   function reanchor() {
     anchor = null;
@@ -1223,7 +1277,7 @@
       if (imgs.length && Date.now() > until && Date.now() < start + 20000 && waiting()) until = Date.now() + 300;
       if (mine || Date.now() > until || !el.isConnected) { kinds.forEach(function (k) { window.removeEventListener(k, moved); }); return; }
       var off = Math.round(el.getBoundingClientRect().top - want);
-      if (Math.abs(off) > 1) {
+      if (!lift && Math.abs(off) > 1) {
         var smooth = root.style.scrollBehavior;
         root.style.scrollBehavior = 'auto';
         window.scrollBy({ top: off, left: 0, behavior: 'instant' });
@@ -1325,7 +1379,7 @@
         return;
       }
       var off = Math.round(el.getBoundingClientRect().top - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0)) + depth;
-      if (Math.abs(off) > 1) {
+      if (!lift && Math.abs(off) > 1) {
         var smooth = root.style.scrollBehavior;
         root.style.scrollBehavior = 'auto';
         var was = window.scrollY;
@@ -1433,10 +1487,13 @@
     // instead would flash in over the copy.
     // Firefox loses where a page is moved to during its transition (on
     // Windows: the window stays on the old place, blank, until scrolled,
-    // which a nudge just after doesn't mend). A page landing partway down
-    // (at a place, where it was left, or where it opens: the blog at its
-    // posts) goes in at once there instead, as for less motion.
-    var plain = /\bFirefox\//.test(navigator.userAgent) && !!(url.hash || y || places(next)[path(url)] || (plan === 'unstack' && stack && stack.y));
+    // which a nudge just after doesn't mend). A page swapped in is shifted
+    // into place instead, the window scrolled once it's over (`lift`); one
+    // of the list's stack landing partway down (where it was left, its
+    // place) goes in at once there, as for less motion.
+    var gecko = /\bFirefox\//.test(navigator.userAgent);
+    var plain = gecko && !!plan && !!(url.hash || y || places(next)[path(url)] || (plan === 'unstack' && stack && stack.y));
+    var lifting = gecko && !plan && style !== 'none' && !!document.startViewTransition && !reduced();
     var returning = plan === 'unstack' && push && stack && document.startViewTransition && !reduced() && !plain ? stack.y : 0, later = null;
     // Opened from a card in the list: the card itself becomes the page.
     var card = plan === 'stack' ? from : null, left = shown, cardBox = null, cardMark = null;
@@ -1469,6 +1526,10 @@
       function swap() {
         if (swapped) return;
         swapped = true;
+        // (Lifting: the page made no shorter than the window's place, so
+        // the window isn't moved by the new page being shorter.)
+        unlift(false);
+        if (lifting && moving) root.style.minHeight = (window.scrollY + window.innerHeight) + 'px';
         each(main.querySelectorAll('video, audio'), function (m) { try { m.pause(); } catch (_) {} });
         signal(main, 'dnui:viewhide');
         root.classList.remove('dnui-tm-opening');
@@ -1548,7 +1609,12 @@
         // (The old page's fold went with it.)
         folded = null; root.classList.remove('dnui-folded'); window.removeEventListener('wheel', foldWheel);
         if (spot && (id || opens) && !built && !(stack && stack.tm) && !traversing) fold(spot);
-        if (spot) { spot.scrollIntoView({ behavior: 'instant' }); if (depth) window.scrollBy({ top: depth, left: 0, behavior: 'instant' }); }
+        if (lifting && moving) {
+          var lands = spot;
+          liftTo(lands ? function (shift) { return lands.getBoundingClientRect().top + window.scrollY - shift - (parseFloat(getComputedStyle(lands).scrollMarginTop) || 0) + (depth || 0); }
+                       : function () { return y || 0; });
+        }
+        else if (spot) { spot.scrollIntoView({ behavior: 'instant' }); if (depth) window.scrollBy({ top: depth, left: 0, behavior: 'instant' }); }
         else window.scrollTo({ top: y || 0, left: 0, behavior: 'instant' });
         root.style.scrollBehavior = smooth;
         if (!spot && y) hold(y);
@@ -1563,7 +1629,7 @@
           showInView();
           [400, 1200, 2500, 5000].forEach(function (ms) { setTimeout(showInView, ms); });
         }
-        note('swap', path(url) + (id ? '#' + id : '') + ' y=' + Math.round(window.scrollY) + ' style=' + (plain ? 'plain' : style) + (plan ? ' plan=' + plan : ''));
+        note('swap', path(url) + (id ? '#' + id : '') + ' y=' + Math.round(lift ? lift.t : window.scrollY) + ' style=' + (plain ? 'plain' : style) + (lift ? ' lifted' : '') + (plan ? ' plan=' + plan : ''));
         // Where it is now, at once: page states (past the opening, a
         // landing's bar) follow before the page is pictured.
         signal(fresh, 'dnui:viewplaced');
@@ -1584,6 +1650,9 @@
       }
       function done() {
         note('done', (moment && moment !== t) ? 'superseded' : '');
+        // (Its pseudo-elements gone and the page drawn as it is, a frame
+        // on, before the window moves.)
+        if (lift && lift.owner === t && !(moment && moment !== t)) { var l = lift; requestAnimationFrame(function () { requestAnimationFrame(function () { if (lift === l && !moment) unlift(true); }); }); }
         if (landed) showInView();
         // (Taken over by the next swap, which tidies up after itself: its
         // own look isn't undone.)
