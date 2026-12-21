@@ -23,7 +23,11 @@
       {{- $isCover := findRE `(?i)\stitle="cover"` . 1 -}}
       {{- with findRE `\ssrc="[^"]*"` . 1 -}}
         {{- $src := htmlUnescape (replaceRE `^\ssrc="|"$` "" (index . 0)) -}}
-        {{- if and (findRE `(?i)^https?://` $src 1) (not (findRE `(?i)\.(gif|svg)(\?|#|$)|^https?://cdn\.micro\.blog/photos/` $src 1)) -}}{{- $src = printf "https://cdn.micro.blog/photos/1200x/%s" (urlquery $src) -}}{{- end -}}
+        {{- /* Only a picture Micro.blog keeps (on a micro.blog address, or the blog's own uploads/<year>/) goes through its photo service; another site's is read as it is. */ -}}
+        {{- $bare := lower (replaceRE `(?i)^https?://` "" $src) -}}
+        {{- $uploads := printf "%s/uploads/" (strings.TrimSuffix "/" (lower (replaceRE `(?i)^https?://` "" site.BaseURL))) -}}
+        {{- $kept := or (findRE `^([a-z0-9-]+\.)*micro\.blog/` $bare 1) (and (hasPrefix $bare $uploads) (findRE `^[^/]+/uploads/[0-9]{4}/` $bare 1)) -}}
+        {{- if and (findRE `(?i)^https?://` $src 1) $kept (not (findRE `(?i)\.(gif|svg)(\?|#|$)|^https?://cdn\.micro\.blog/photos/` $src 1)) -}}{{- $src = printf "https://cdn.micro.blog/photos/1200x/%s" (urlquery $src) -}}{{- end -}}
         {{- if $isCover -}}{{- if not $chosen -}}{{- $chosen = $src -}}{{- end -}}{{- else -}}{{- $images = $images | append $src -}}{{- end -}}
       {{- end -}}
     {{- end -}}
