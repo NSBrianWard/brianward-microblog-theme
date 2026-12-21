@@ -9,7 +9,6 @@ layouts/_default/terms.html
 layouts/archive/single.html
 layouts/dnui/blog.html
 layouts/dnui/blogroll.html
-layouts/dnui/burgers.html
 layouts/dnui/colophon.html
 layouts/dnui/favorites.html
 layouts/dnui/links.html
@@ -40,10 +39,6 @@ layouts/partials/dnui/pages/blogroll/description.html
 layouts/partials/dnui/pages/blogroll/head.html
 layouts/partials/dnui/pages/blogroll/main.html
 layouts/partials/dnui/pages/blogroll/title.html
-layouts/partials/dnui/pages/burgers/description.html
-layouts/partials/dnui/pages/burgers/head.html
-layouts/partials/dnui/pages/burgers/main.html
-layouts/partials/dnui/pages/burgers/title.html
 layouts/partials/dnui/pages/colophon/description.html
 layouts/partials/dnui/pages/colophon/head.html
 layouts/partials/dnui/pages/colophon/main.html

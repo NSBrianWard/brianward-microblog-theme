@@ -1,6 +1,6 @@
 # DukeNukemUI Redesign for Micro.blog
 
-Exported from DukeNukemUI (File ▸ Export ▸ Micro.blog Theme…), version 1.0.395.
+Exported from DukeNukemUI (File ▸ Export ▸ Micro.blog Theme…), version 1.0.396.
 Export again to update it: DukeNukemUI raises the version in `plugin.json`
 whenever something changed, which is how Micro.blog knows to update it.
 
@@ -56,6 +56,5 @@ DukeNukemUI doesn't publish the theme. To use it:
 - /links/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Links data.
 - /blogroll/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Blogroll data.
 - /social/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Social data.
-- /burgers/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Burgers data.
 - /colophon/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Colophon data.
 - /sitemap/ shows the page there on Micro.blog: make it in Micro.blog (Pages), with the Markdown from the project's Site Map data.
