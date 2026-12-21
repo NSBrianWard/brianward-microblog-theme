@@ -1065,16 +1065,24 @@
     });
   }
   // A swap that landed partway down: the page nudged a pixel and back, so
-  // a browser that only notices what's in the window when it scrolls
-  // (Firefox, after a card swap) looks again.
+  // a browser that only draws what's in the window again when it scrolls
+  // (Firefox on Windows, after a swap moved the page under its transition)
+  // draws it. The pixel down is drawn for a frame before it goes back: both
+  // before one frame, the page hadn't moved at all, and stayed blank.
   function nudge() {
     if (window.scrollY < 1) return;
     var smooth = root.style.scrollBehavior;
     root.style.scrollBehavior = 'auto';
     window.scrollBy({ top: 1, left: 0, behavior: 'instant' });
+    root.style.scrollBehavior = smooth;
+    note('nudge', 'y=' + Math.round(window.scrollY));
     requestAnimationFrame(function () {
-      window.scrollBy({ top: -1, left: 0, behavior: 'instant' });
-      root.style.scrollBehavior = smooth;
+      requestAnimationFrame(function () {
+        var smooth = root.style.scrollBehavior;
+        root.style.scrollBehavior = 'auto';
+        window.scrollBy({ top: -1, left: 0, behavior: 'instant' });
+        root.style.scrollBehavior = smooth;
+      });
     });
   }
   // Landing partway down a long page (a project on /projects/, from a

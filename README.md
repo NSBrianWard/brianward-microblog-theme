@@ -1,6 +1,6 @@
 # DukeNukemUI Redesign for Micro.blog
 
-Exported from DukeNukemUI (File ▸ Export ▸ Micro.blog Theme…), version 1.0.409.
+Exported from DukeNukemUI (File ▸ Export ▸ Micro.blog Theme…), version 1.0.410.
 Export again to update it: DukeNukemUI raises the version in `plugin.json`
 whenever something changed, which is how Micro.blog knows to update it.
 
