@@ -1284,7 +1284,8 @@
     });
     return found[0] || null;
   }
-  function holdAt(el) {
+  function holdAt(el, depth) {
+    depth = depth || 0;
     steer();
     dropHold();
     var start = Date.now(), began = now(), until = start + 1500, mine = false, coasting = 0, kinds = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
@@ -1315,7 +1316,7 @@
         if (window.__dnuiSettling === mark) window.__dnuiSettling = null;
         return;
       }
-      var off = Math.round(el.getBoundingClientRect().top - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0));
+      var off = Math.round(el.getBoundingClientRect().top - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0)) + depth;
       if (Math.abs(off) > 1) {
         var smooth = root.style.scrollBehavior;
         root.style.scrollBehavior = 'auto';
@@ -1329,11 +1330,28 @@
   }
 
   // (Keeping what else is there: a photo open full screen, say.)
+  // How far into the place the address names it's scrolled (partway down
+  // a project), kept with where it was: a reload or Back comes to that
+  // place, as far into it, wherever pictures above it put it by then.
+  function keepDepth(state, hash) {
+    var el = null;
+    if (hash == null) hash = location.hash;
+    delete state.into; delete state.intoId;
+    try { el = hash && !dated(hash) ? document.getElementById(decodeURIComponent(hash.slice(1))) : null; } catch (_) {}
+    if (!el) return;
+    var d = Math.round(-(el.getBoundingClientRect().top - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0)));
+    // (Or not quite up to it yet: still being read, its top a little way down.)
+    if (d && d > -innerHeight / 2 && d < el.offsetHeight) { state.into = d; state.intoId = el.id; }
+  }
+  function intoFor(state, el) {
+    return state && el && state.intoId === el.id && typeof state.into === 'number' ? state.into : 0;
+  }
   function save() {
     var state = {};
     for (var k in (history.state || {})) state[k] = history.state[k];
     // (Folded: where it would be with what's folded back.)
     state.dnuiPage = true; state.n = state.n || 0; state.y = window.scrollY + (folded ? folded.shift || 0 : 0);
+    keepDepth(state);
     try { history.replaceState(state, ''); } catch (_) {}
   }
 
@@ -1497,6 +1515,9 @@
         var opens = root.classList.contains('dnui-later-page') ? '' : places(fresh)[path(url)];
         if (!spot && !y && opens) spot = document.getElementById(opens);
         if (returning) { later = spot || 'top'; spot = null; y = returning; }
+        // (Back to partway down the place the address names: as far into it.)
+        var depth = spot && id ? intoFor(arriving, spot) : 0;
+        arriving = null;
         // At once, not smoothly (a site's scroll-behavior: smooth would
         // show the new page scrolling up from where the old one was).
         var smooth = root.style.scrollBehavior;
@@ -1504,13 +1525,13 @@
         // (The old page's fold went with it.)
         folded = null; root.classList.remove('dnui-folded'); window.removeEventListener('wheel', foldWheel);
         if (spot && (id || opens) && !built && !(stack && stack.tm)) fold(spot);
-        if (spot) spot.scrollIntoView({ behavior: 'instant' });
+        if (spot) { spot.scrollIntoView({ behavior: 'instant' }); if (depth) window.scrollBy({ top: depth, left: 0, behavior: 'instant' }); }
         else window.scrollTo({ top: y || 0, left: 0, behavior: 'instant' });
         root.style.scrollBehavior = smooth;
         if (!spot && y) hold(y);
         // (Kept there while what's above it loads: a section, or a place
         // named in the address, `/projects/#oscars-party`.)
-        else if (spot && (id || opens)) holdAt(spot);
+        else if (spot && (id || opens)) holdAt(spot, depth);
         // Landed partway down: shown at once, before it's pictured, and
         // looked at again as the page settles (its scripts in, the swap
         // over), so nothing in the window is left waiting.
@@ -1888,6 +1909,11 @@
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   // A page opened at its second address starts at its section.
   var opening = places()[path(location)], was = history.state && history.state.dnuiPage ? history.state : null;
+  var openedAt = null;
+  if (location.hash) {
+    try { openedAt = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (_) {}
+    openedAt = dated(location.hash) || openedAt;
+  }
   // Reloaded: where it was.
   if (was && was.y && !location.hash) { window.scrollTo({ top: was.y, left: 0, behavior: 'instant' }); hold(was.y, 5000); }
   else if (opening && !location.hash && !root.classList.contains('dnui-later-page')) {
@@ -1896,11 +1922,13 @@
   }
   // Opened at a place on it (`/projects/#oscars-party`: a link shared, a
   // reload, a search without the card swap): held there as pictures load.
-  else if (location.hash) {
-    var named = null;
-    try { named = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (_) {}
-    named = dated(location.hash) || named;
-    if (named) { fold(named); named.scrollIntoView({ behavior: 'instant', block: 'start' }); holdAt(named); }
+  // (Reloaded partway down it: as far into it as it was.)
+  else if (openedAt) {
+    var depth = intoFor(was, openedAt);
+    fold(openedAt);
+    openedAt.scrollIntoView({ behavior: 'instant', block: 'start' });
+    if (depth) window.scrollBy({ top: depth, left: 0, behavior: 'instant' });
+    holdAt(openedAt, depth);
   }
   step = (was && was.n) || 0;
   history.replaceState({ dnuiPage: true, n: step, y: window.scrollY }, '', location.href);
@@ -3369,7 +3397,11 @@
   function glideUp(spot, hash, keyed) {
     var g = startGlide(spot);
     g.up = true;
-    if (location.hash !== hash) history.pushState({ dnuiPage: true, n: step, y: 0 }, '', hash);
+    // (Up to the list above the places the address follows: the page's own
+    // address, as scrolling up to it gives.)
+    var list = placesDown();
+    if (list.length && list.indexOf(spot) < 0 && spot.compareDocumentPosition(list[0]) & Node.DOCUMENT_POSITION_FOLLOWING) hash = '';
+    if (location.hash !== hash) history.pushState({ dnuiPage: true, n: step, y: 0 }, '', hash || location.pathname + location.search);
     lastHash = location.hash;
     steer();
     note('up', location.hash);
@@ -3476,6 +3508,7 @@
     var back = (state.n || 0) < step;
     step = state.n || 0;
     from = null; fromLink = null;
+    arriving = state;
     if (turnBack(new URL(location.href), state.y || 0, back)) return;
     // Back (or Forward) through the stack's steps: a step, as the arrows take.
     var tm = stack && stack.tm, j = tm && !tm.none && !root.hasAttribute('data-dnui-vt') ? indexIn(tm, path(location)) : -1;
@@ -3570,11 +3603,61 @@
     try { history.replaceState(state, '', new URL(at, location.href).pathname + location.search); } catch (_) {}
     markCurrent();
   }
+  // The places down a page that its own links go to (each project, from
+  // the list of them at the top): the most of them side by side. The
+  // address follows the one being read, in place (each isn't a step for
+  // Back), and is the page's own again with the list back in view, so a
+  // link shared or a reload comes to that project.
+  var down = null, downAt = null;
+  function placesDown() {
+    var main = document.querySelector('[data-dnui-main]');
+    if (down && downAt === main && down.every(function (el) { return el.isConnected; })) return down;
+    var groups = [], seen = {};
+    downAt = main;
+    down = [];
+    if (!main) return down;
+    each(main.querySelectorAll('a[href*="#"]'), function (a) {
+      var u, el = null;
+      try { u = new URL(a.getAttribute('href'), location.href); } catch (_) { return; }
+      if (!u.hash || u.origin !== location.origin || path(u) !== path(location)) return;
+      try { el = document.getElementById(decodeURIComponent(u.hash.slice(1))); } catch (_) {}
+      if (!el || !main.contains(el) || seen[el.id]) return;
+      seen[el.id] = true;
+      var g = groups.filter(function (x) { return x.parent === el.parentElement; })[0];
+      if (!g) groups.push(g = { parent: el.parentElement, places: [] });
+      g.places.push(el);
+    });
+    groups.forEach(function (g) { if (g.places.length >= 2 && g.places.length > down.length) down = g.places; });
+    // (In the page's order, whatever order its links are in.)
+    down.sort(function (a, b) { return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1; });
+    return down;
+  }
+  function track() {
+    tracking = false;
+    if (Date.now() < steering || glide || loading || moment || root.hasAttribute('data-dnui-vt') || (stack && stack.tm)) return;
+    var list = placesDown();
+    if (!list.length || dated(location.hash)) return;
+    var line = innerHeight * 0.3, at = null;
+    list.forEach(function (el) {
+      if (el.getBoundingClientRect().top - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0) <= line) at = el;
+    });
+    var hash = at ? '#' + encodeURIComponent(at.id) : '';
+    if (hash === location.hash) return;
+    var state = {};
+    for (var k in (history.state || {})) state[k] = history.state[k];
+    state.dnuiPage = true; state.n = state.n || 0; state.y = window.scrollY + (folded ? folded.shift || 0 : 0);
+    keepDepth(state, hash);
+    // (Once for each place passed: Safari allows only so many a second.)
+    try { history.replaceState(state, '', location.pathname + location.search + hash); } catch (_) {}
+    lastHash = location.hash;
+  }
+  var tracking = false, arriving = null;
   // Where it's scrolled to, kept as it settles (a browser may not say
   // when the page goes), for a reload; not every frame (Safari limits it).
   var settling = null;
   window.addEventListener('scroll', function () {
     if (!ticking) { ticking = true; setTimeout(follow, 60); }
+    if (!tracking) { tracking = true; setTimeout(track, 120); }
     clearTimeout(settling);
     settling = setTimeout(function () { if (!root.hasAttribute('data-dnui-vt') && !loading) save(); }, 250);
   }, { passive: true });
