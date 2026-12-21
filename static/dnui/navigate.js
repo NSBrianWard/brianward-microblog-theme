@@ -1025,11 +1025,18 @@
   var lift = null;
   function liftTo(target) {
     var els = [];
-    each(main.children, function (c) {
-      var cs = getComputedStyle(c);
-      if (cs.display === 'none' || /^(absolute|fixed|sticky)$/.test(cs.position)) return;
-      els.push({ el: c, pos: c.style.position, top: c.style.top, rel: cs.position === 'static' });
-    });
+    // (What's in a wrapper with no box of its own, `display: contents`,
+    // moved itself: the wrapper can't be. What's pinned, absolutely or
+    // stuck, moved by a translation, its own place left as it is.)
+    (function gather(list) {
+      each(list, function (c) {
+        var cs = getComputedStyle(c);
+        if (cs.display === 'contents') { gather(c.children); return; }
+        if (cs.display === 'none' || cs.position === 'fixed') return;
+        els.push({ el: c, pos: c.style.position, top: c.style.top, translate: c.style.translate,
+                   rel: cs.position === 'static', by: /^(absolute|sticky)$/.test(cs.position) ? 'translate' : 'top' });
+      });
+    })(main.children);
     els.forEach(function (x) { if (x.rel) x.el.style.position = 'relative'; });
     lift = { s: window.scrollY, els: els, target: target, shift: 0, t: 0, owner: moment };
     relift();
@@ -1046,7 +1053,7 @@
     var shift = Math.round(l.s - l.t);
     if (shift !== l.shift) {
       l.shift = shift;
-      l.els.forEach(function (x) { x.el.style.top = shift + 'px'; });
+      l.els.forEach(function (x) { if (x.by === 'translate') x.el.style.translate = '0 ' + shift + 'px'; else x.el.style.top = shift + 'px'; });
     }
     requestAnimationFrame(function () { if (lift === l) relift(); });
   }
@@ -1057,7 +1064,7 @@
     if (!l) return;
     lift = null;
     var theirs = window.scrollY - l.s;
-    l.els.forEach(function (x) { x.el.style.top = x.top; if (x.rel) x.el.style.position = x.pos; });
+    l.els.forEach(function (x) { x.el.style.top = x.top; x.el.style.translate = x.translate; if (x.rel) x.el.style.position = x.pos; });
     root.style.removeProperty('min-height');
     if (!go) return;
     var t = Math.max(0, Math.min(l.target(0), liftLimit())) + theirs;
