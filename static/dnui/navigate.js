@@ -1336,15 +1336,20 @@
   function keepDepth(state, hash) {
     var el = null;
     if (hash == null) hash = location.hash;
-    delete state.into; delete state.intoId;
     try { el = hash && !dated(hash) ? document.getElementById(decodeURIComponent(hash.slice(1))) : null; } catch (_) {}
-    if (!el) return;
+    if (!el) { delete state.into; delete state.intoId; return; }
     var d = Math.round(-(el.getBoundingClientRect().top - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0)));
-    // (Or not quite up to it yet: still being read, its top a little way down.)
-    if (d && d > -innerHeight / 2 && d < el.offsetHeight) { state.into = d; state.intoId = el.id; }
+    // (Or not quite up to it yet: still being read, its top a little way
+    // down; or past its end, in the gap before the next.)
+    if (d > -innerHeight / 2 && d < el.offsetHeight + innerHeight) { state.into = d; state.intoId = el.id; }
+    // (Measured as the page goes, a browser may give nonsense: what was
+    // kept for this place stands.)
+    else if (state.intoId !== el.id) { delete state.into; delete state.intoId; }
   }
+
+  // (How far, kept for it; null when there's none.)
   function intoFor(state, el) {
-    return state && el && state.intoId === el.id && typeof state.into === 'number' ? state.into : 0;
+    return state && el && state.intoId === el.id && typeof state.into === 'number' ? state.into : null;
   }
   function save() {
     var state = {};
@@ -1515,16 +1520,20 @@
         var opens = root.classList.contains('dnui-later-page') ? '' : places(fresh)[path(url)];
         if (!spot && !y && opens) spot = document.getElementById(opens);
         if (returning) { later = spot || 'top'; spot = null; y = returning; }
-        // (Back to partway down the place the address names: as far into it.)
+        // (Back or Forward to the place the address names: as far into it
+        // as it was, and never folded: a link or a search folds, not
+        // history. Without how far, where it was.)
         var depth = spot && id ? intoFor(arriving, spot) : 0;
+        var traversing = !!(arriving && arriving.dnuiPage && arriving.y);
         arriving = null;
+        if (traversing && spot && id && depth == null) spot = null;
         // At once, not smoothly (a site's scroll-behavior: smooth would
         // show the new page scrolling up from where the old one was).
         var smooth = root.style.scrollBehavior;
         root.style.scrollBehavior = 'auto';
         // (The old page's fold went with it.)
         folded = null; root.classList.remove('dnui-folded'); window.removeEventListener('wheel', foldWheel);
-        if (spot && (id || opens) && !built && !(stack && stack.tm)) fold(spot);
+        if (spot && (id || opens) && !built && !(stack && stack.tm) && !traversing) fold(spot);
         if (spot) { spot.scrollIntoView({ behavior: 'instant' }); if (depth) window.scrollBy({ top: depth, left: 0, behavior: 'instant' }); }
         else window.scrollTo({ top: y || 0, left: 0, behavior: 'instant' });
         root.style.scrollBehavior = smooth;
@@ -1914,8 +1923,9 @@
     try { openedAt = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (_) {}
     openedAt = dated(location.hash) || openedAt;
   }
-  // Reloaded: where it was.
-  if (was && was.y && !location.hash) { window.scrollTo({ top: was.y, left: 0, behavior: 'instant' }); hold(was.y, 5000); }
+  // Reloaded: where it was (or at the place the address names, without
+  // how far into it).
+  if (was && was.y && (!location.hash || (openedAt && intoFor(was, openedAt) == null))) { window.scrollTo({ top: was.y, left: 0, behavior: 'instant' }); hold(was.y, 5000); }
   else if (opening && !location.hash && !root.classList.contains('dnui-later-page')) {
     var start = document.getElementById(opening);
     if (start) { fold(start); start.scrollIntoView({ behavior: 'instant', block: 'start' }); holdAt(start); }
@@ -1925,7 +1935,8 @@
   // (Reloaded partway down it: as far into it as it was.)
   else if (openedAt) {
     var depth = intoFor(was, openedAt);
-    fold(openedAt);
+    // (Reloaded, it isn't folded: only a link or a search to it is.)
+    if (!(was && was.y)) fold(openedAt);
     openedAt.scrollIntoView({ behavior: 'instant', block: 'start' });
     if (depth) window.scrollBy({ top: depth, left: 0, behavior: 'instant' });
     holdAt(openedAt, depth);
@@ -3290,7 +3301,10 @@
     steer();
     var el = null;
     try { el = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null; } catch (_) {}
-    var to = state && state.dnuiPage && typeof state.y === 'number' ? state.y : el ? el.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0) : 0;
+    // (As far into the place as it was, if that's known: pictures that
+    // have come in above since can't move it.)
+    var depth = intoFor(state, el), top = el ? el.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0) : 0;
+    var to = depth != null ? top + depth : state && state.dnuiPage && typeof state.y === 'number' ? state.y : top;
     // (Near: a smooth scroll. Far, across the page: there at once, as a
     // place far down is opened, not a long scroll past everything between.)
     var far = Math.abs(to - window.scrollY) > window.innerHeight * 1.5;
@@ -3299,7 +3313,7 @@
     if (far || reduced()) root.style.scrollBehavior = 'auto';
     window.scrollTo({ top: to, left: 0, behavior: far || reduced() ? 'instant' : 'smooth' });
     root.style.scrollBehavior = smooth;
-    if (far && el && !(state && state.dnuiPage && typeof state.y === 'number')) holdAt(el);
+    if (far && el && (depth != null || !(state && state.dnuiPage && typeof state.y === 'number'))) holdAt(el, depth);
   }
   // (Whether a link goes on to the very next one of the things it's in,
   // a project's Next button.)
