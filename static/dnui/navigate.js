@@ -1054,6 +1054,28 @@
       void el.offsetWidth;
       requestAnimationFrame(function () { el.style.transition = ''; });
     });
+    // Its pictures in sight, or a window away, fetched now: a browser may
+    // not see what a swap brought into the window, far down, until it's
+    // scrolled (Firefox, Back to a project), leaving them blank till then.
+    each(document.querySelectorAll('[data-dnui-main] img[loading=lazy]'), function (img) {
+      if (img.complete || !img.getClientRects().length) return;
+      var r = img.getBoundingClientRect();
+      if (r.bottom < -h || r.top > 2 * h) return;
+      img.loading = 'eager';
+    });
+  }
+  // A swap that landed partway down: the page nudged a pixel and back, so
+  // a browser that only notices what's in the window when it scrolls
+  // (Firefox, after a card swap) looks again.
+  function nudge() {
+    if (window.scrollY < 1) return;
+    var smooth = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
+    window.scrollBy({ top: 1, left: 0, behavior: 'instant' });
+    requestAnimationFrame(function () {
+      window.scrollBy({ top: -1, left: 0, behavior: 'instant' });
+      root.style.scrollBehavior = smooth;
+    });
   }
   // Landing partway down a long page (a project on /projects/, from a
   // search): what's above the place is folded away, not drawn at all, so
@@ -1108,9 +1130,17 @@
       });
     });
     note('fold', '#' + (spot.id || '') + ' ' + els.length + ' pictures=' + waits.length);
+    // (Never while a swap's transition runs: the page moving under it left
+    // Firefox showing nothing until scrolled. After it, with the rest.)
+    var waited = 0;
+    function unfoldStill() {
+      if (folded !== f) return;
+      if (root.hasAttribute('data-dnui-vt') && (waited += 100) < 5000) { setTimeout(unfoldStill, 100); return; }
+      unfold();
+    }
     Promise.race([Promise.all(waits), new Promise(function (ok) { setTimeout(ok, 10000); })]).then(function () {
       setTimeout(function () {
-        (window.requestIdleCallback || function (fn) { setTimeout(fn, 200); })(function () { if (folded === f) unfold(); }, { timeout: 1500 });
+        (window.requestIdleCallback || function (fn) { setTimeout(fn, 200); })(unfoldStill, { timeout: 1500 });
       }, 600);
     });
     return true;
@@ -1570,7 +1600,7 @@
       }
       function done() {
         note('done', (moment && moment !== t) ? 'superseded' : '');
-        if (landed) showInView();
+        if (landed) { showInView(); nudge(); }
         // (Taken over by the next swap, which tidies up after itself: its
         // own look isn't undone.)
         if (moment && moment !== t) { moving = false; t = null; tidy(); return; }
