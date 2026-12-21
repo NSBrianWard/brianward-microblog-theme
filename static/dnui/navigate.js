@@ -1054,36 +1054,6 @@
       void el.offsetWidth;
       requestAnimationFrame(function () { el.style.transition = ''; });
     });
-    // Its pictures in sight, or a window away, fetched now: a browser may
-    // not see what a swap brought into the window, far down, until it's
-    // scrolled (Firefox, Back to a project), leaving them blank till then.
-    each(document.querySelectorAll('[data-dnui-main] img[loading=lazy]'), function (img) {
-      if (img.complete || !img.getClientRects().length) return;
-      var r = img.getBoundingClientRect();
-      if (r.bottom < -h || r.top > 2 * h) return;
-      img.loading = 'eager';
-    });
-  }
-  // A swap that landed partway down: the page nudged a pixel and back, so
-  // a browser that only draws what's in the window again when it scrolls
-  // (Firefox on Windows, after a swap moved the page under its transition)
-  // draws it. The pixel down is drawn for a frame before it goes back: both
-  // before one frame, the page hadn't moved at all, and stayed blank.
-  function nudge() {
-    if (window.scrollY < 1) return;
-    var smooth = root.style.scrollBehavior;
-    root.style.scrollBehavior = 'auto';
-    window.scrollBy({ top: 1, left: 0, behavior: 'instant' });
-    root.style.scrollBehavior = smooth;
-    note('nudge', 'y=' + Math.round(window.scrollY));
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        var smooth = root.style.scrollBehavior;
-        root.style.scrollBehavior = 'auto';
-        window.scrollBy({ top: -1, left: 0, behavior: 'instant' });
-        root.style.scrollBehavior = smooth;
-      });
-    });
   }
   // Landing partway down a long page (a project on /projects/, from a
   // search): what's above the place is folded away, not drawn at all, so
@@ -1614,7 +1584,7 @@
       }
       function done() {
         note('done', (moment && moment !== t) ? 'superseded' : '');
-        if (landed) { showInView(); nudge(); }
+        if (landed) showInView();
         // (Taken over by the next swap, which tidies up after itself: its
         // own look isn't undone.)
         if (moment && moment !== t) { moving = false; t = null; tidy(); return; }
