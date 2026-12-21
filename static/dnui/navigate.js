@@ -1461,7 +1461,13 @@
     // just as it waited, then scrolls to where the link goes (the top of
     // the page, or its section). Another part of it coming forward
     // instead would flash in over the copy.
-    var returning = plan === 'unstack' && push && stack && document.startViewTransition && !reduced() ? stack.y : 0, later = null;
+    // Firefox loses where a page is moved to during its transition (on
+    // Windows: the window stays on the old place, blank, until scrolled,
+    // which a nudge just after doesn't mend). A page landing partway down
+    // (at a place, where it was left, or where it opens: the blog at its
+    // posts) goes in at once there instead, as for less motion.
+    var plain = /\bFirefox\//.test(navigator.userAgent) && !!(url.hash || y || places(next)[path(url)] || (plan === 'unstack' && stack && stack.y));
+    var returning = plan === 'unstack' && push && stack && document.startViewTransition && !reduced() && !plain ? stack.y : 0, later = null;
     // Opened from a card in the list: the card itself becomes the page.
     var card = plan === 'stack' ? from : null, left = shown, cardBox = null, cardMark = null;
     var link = plan === 'stack' ? fromLink : null, going = plan === 'step' ? stack.tm.going : null, queue = null;
@@ -1587,7 +1593,7 @@
           showInView();
           [400, 1200, 2500, 5000].forEach(function (ms) { setTimeout(showInView, ms); });
         }
-        note('swap', path(url) + (id ? '#' + id : '') + ' y=' + Math.round(window.scrollY) + ' style=' + style + (plan ? ' plan=' + plan : ''));
+        note('swap', path(url) + (id ? '#' + id : '') + ' y=' + Math.round(window.scrollY) + ' style=' + (plain ? 'plain' : style) + (plan ? ' plan=' + plan : ''));
         // Where it is now, at once: page states (past the opening, a
         // landing's bar) follow before the page is pictured.
         signal(fresh, 'dnui:viewplaced');
@@ -1637,7 +1643,7 @@
         }
       }
       var moving = false;
-      if (style !== 'none' && document.startViewTransition && !reduced()) {
+      if (style !== 'none' && document.startViewTransition && !reduced() && !plain) {
         // (A swap still playing, cut short: what it set for its own look goes.)
         if (moment) {
           ['data-dnui-back', 'data-dnui-grow', 'data-dnui-into', 'data-dnui-into-card'].forEach(function (k) { root.removeAttribute(k); });
