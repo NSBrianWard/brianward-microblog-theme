@@ -73,6 +73,7 @@ layouts/post/single.html
 layouts/reply/single.html
 layouts/section/replies.html
 plugin.json
+static/dnui/dnblock.js
 static/dnui/effects.js
 static/dnui/galleries.js
 static/dnui/interactions.js

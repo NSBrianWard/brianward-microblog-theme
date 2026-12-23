@@ -69,7 +69,7 @@
                         {{ $dnuiPages30 = first 20 $dnuiPages30 }}
                         {{ range $dnuiI30, $dnuiP30 := $dnuiPages30 }}
                         <li class="h-entry" data-dnui-reveal="up"><a class="u-url" href="{{ $dnuiP30.RelPermalink }}"><span class="post-meta"><time class="dt-published" datetime="{{ ($dnuiP30.Date.Format "2006-01-02T15:04:05Z07:00") }}">{{ ($dnuiP30.Date.Format "Jan 2, 2006") }}</time></span></a>
-                            <div class="e-content" data-dnui-video-links="" data-dnui-lightbox="" data-dnui-link-cards="">
+                            <div class="e-content" data-dnui-video-links="" data-dnui-lightbox="" data-dnui-link-cards="" data-dnui-block-files="">
                               {{ if $dnuiP30.Title }}
                               <h1 class="p-name">{{ $dnuiP30.Title }}</h1>
                               {{ end }}{{ $dnuiP30.Content }}
@@ -149,12 +149,13 @@
   document.addEventListener('dnui:viewshow', check);
 })();</script>
         
-        <script src="/dnui/effects.js?v=1.0.414"></script>
-        <script src="/dnui/scene.js?v=1.0.414"></script>
-        <script src="/dnui/lite-video.js?v=1.0.414"></script>
-        <script src="/dnui/video-links.js?v=1.0.414"></script>
-        <script src="/dnui/link-cards.js?v=1.0.414"></script>
+        <script src="/dnui/effects.js?v=1.0.418"></script>
+        <script src="/dnui/scene.js?v=1.0.418"></script>
+        <script src="/dnui/lite-video.js?v=1.0.418"></script>
+        <script src="/dnui/video-links.js?v=1.0.418"></script>
+        <script src="/dnui/dnblock.js?v=1.0.418"></script>
+        <script src="/dnui/link-cards.js?v=1.0.418"></script>
         
         
-        <script src="/dnui/post-kinds.js?v=1.0.414"></script>
-        <script src="/dnui/galleries.js?v=1.0.414"></script>
+        <script src="/dnui/post-kinds.js?v=1.0.418"></script>
+        <script src="/dnui/galleries.js?v=1.0.418"></script>
